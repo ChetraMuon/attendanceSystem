@@ -141,6 +141,7 @@ function RoleForm({ open, onClose, role, onSaved }) {
       subtitle="Roles bundle permissions and can be scoped to a department."
       icon="shield"
       size="lg"
+      className="role-form-modal"
       dismissible={!saving}
       footer={
         <>

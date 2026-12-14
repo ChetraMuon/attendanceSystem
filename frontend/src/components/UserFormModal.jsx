@@ -211,6 +211,7 @@ export default function UserFormModal({ open, onClose, level = 'staff', user = n
       subtitle="Account details, organization placement and access control."
       icon={level === 'staff' ? 'users' : level === 'office' ? 'id-card' : 'building'}
       size="lg"
+      className="user-form-modal"
       dismissible={!saving}
       footer={
         <>

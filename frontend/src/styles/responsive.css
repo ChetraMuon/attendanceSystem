@@ -378,6 +378,61 @@
     padding-bottom: 12px;
   }
 
+  .role-form-modal .modal-panel__body {
+    min-height: 0;
+  }
+
+  .user-form-modal {
+    max-height: calc(100dvh - 12px);
+  }
+
+  .user-form-modal .modal-panel__body {
+    min-height: 0;
+    overscroll-behavior: contain;
+  }
+
+  .user-form-modal .form-section,
+  .user-form-modal .field {
+    min-width: 0;
+  }
+
+  .user-form-modal .role-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .user-form-modal .modal-panel__footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .user-form-modal .modal-panel__footer > .btn {
+    width: 100%;
+  }
+
+  .role-form-modal .permission-picker {
+    max-height: min(38vh, 300px);
+  }
+
+  .role-form-modal .permission-group summary {
+    flex-wrap: wrap;
+  }
+
+  .confirm-dialog .modal-panel__heading h2,
+  .confirm-dialog .confirm-message {
+    overflow-wrap: anywhere;
+  }
+
+  .role-form-modal .modal-panel__footer,
+  .confirm-dialog .modal-panel__footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .role-form-modal .modal-panel__footer > .btn,
+  .confirm-dialog .modal-panel__footer > .btn {
+    width: 100%;
+  }
+
   .photo-grid {
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
   }

@@ -20,6 +20,7 @@ export default function ConfirmDialog({
       onClose={onClose}
       title={title}
       size="sm"
+      className="confirm-dialog"
       icon={tone === 'danger' ? 'alert-triangle' : 'help-circle'}
       footer={
         <>
