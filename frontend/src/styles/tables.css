@@ -1,0 +1,646 @@
+/* ==========================================================================
+   AttendanceHub — data tables and evidence blocks
+   ========================================================================== */
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 12.8px;
+  text-align: left;
+}
+
+.data-table--requests {
+  min-width: 920px;
+}
+
+.data-table thead th {
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 9.8px;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.data-table tbody td {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-soft);
+  vertical-align: middle;
+}
+
+.data-table tbody tr {
+  transition: background 0.12s ease;
+}
+
+.data-table tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table--compact tbody td {
+  padding: 9px 16px;
+}
+
+.data-table--compact thead th {
+  padding: 9px 16px;
+}
+
+.data-table tbody tr.is-weekend {
+  background: color-mix(in srgb, var(--surface-3) 55%, transparent);
+}
+
+.data-table tbody tr.is-weekend:hover {
+  background: var(--surface-3);
+}
+
+.cell-primary {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cell-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 10.8px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.cell-muted {
+  color: var(--text-muted) !important;
+  font-size: 11.5px;
+}
+
+.cell-warning {
+  color: var(--warning) !important;
+  font-weight: 600;
+}
+
+.cell-reason {
+  max-width: 260px;
+  color: var(--text-soft);
+}
+
+.cell-reason,
+.data-table td {
+  overflow-wrap: anywhere;
+}
+
+.cell-actions {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.table-person {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.table-person > div {
+  min-width: 0;
+}
+
+.table-person strong {
+  display: block;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.table-person small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
+}
+
+.table-person__link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  line-height: 1.3;
+}
+
+.table-person__link:hover {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.entity-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.entity-cell__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-line);
+  color: var(--brand);
+}
+
+.entity-cell__icon--cyan {
+  background: var(--cyan-soft);
+  border-color: var(--cyan-line);
+  color: var(--cyan);
+}
+
+.entity-cell__icon--violet {
+  background: var(--violet-soft);
+  border-color: var(--violet-line);
+  color: var(--violet);
+}
+
+.entity-cell__icon--green {
+  background: var(--success-soft);
+  border-color: var(--success-line);
+  color: var(--success);
+}
+
+.entity-cell strong {
+  display: block;
+  color: var(--text);
+  font-size: 12.8px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.entity-cell small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 10.8px;
+  line-height: 1.4;
+}
+
+/* --------------------------------------------------------------------------
+   Evidence chips
+   -------------------------------------------------------------------------- */
+
+.evidence-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.evidence-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Detail grids (modals and profile views)
+   -------------------------------------------------------------------------- */
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.detail-grid:last-child {
+  margin-bottom: 0;
+}
+
+.detail-grid--stats {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.detail-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.detail-stat > span {
+  color: var(--text-muted);
+  font-size: 9.8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.detail-stat > strong {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.detail-stat > small {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.detail-stat__small {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+.detail-stat__badge {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+}
+
+.detail-block {
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  margin-bottom: 14px;
+}
+
+.detail-block:last-child {
+  margin-bottom: 0;
+}
+
+.detail-grid .detail-block {
+  margin-bottom: 0;
+}
+
+.detail-block h4 {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 9.8px;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.detail-block p {
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.detail-block > p + p {
+  margin-top: 6px;
+}
+
+.detail-block__strong {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--text) !important;
+  font-weight: 600;
+}
+
+.detail-block__muted {
+  margin-top: 6px;
+  color: var(--text-muted) !important;
+  font-size: 10.5px !important;
+}
+
+.detail-block--comment {
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+}
+
+.detail-block--comment.is-rejected {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+}
+
+.detail-block--comment p {
+  color: var(--text-soft);
+}
+
+.detail-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+
+.detail-note .icon {
+  margin-top: 2px;
+  color: var(--text-faint);
+}
+
+.detail-list {
+  display: grid;
+  gap: 8px;
+}
+
+.detail-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.detail-list .icon {
+  margin-top: 2px;
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.detail-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 18px 0 10px;
+}
+
+.detail-section-title h4 {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.detail-section-title span {
+  color: var(--text-faint);
+  font-size: 10.5px;
+}
+
+/* --------------------------------------------------------------------------
+   Approval trail
+   -------------------------------------------------------------------------- */
+
+.approval-trail {
+  display: grid;
+  gap: 12px;
+}
+
+.approval-trail li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.approval-trail li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 22px;
+  bottom: -12px;
+  width: 1px;
+  background: var(--line);
+}
+
+.approval-trail__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  color: var(--text-muted);
+  z-index: 1;
+}
+
+.approval-trail__dot--approved {
+  background: var(--success-soft);
+  border-color: var(--success-line);
+  color: var(--success);
+}
+
+.approval-trail__dot--rejected {
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
+  color: var(--danger);
+}
+
+.approval-trail li > div {
+  min-width: 0;
+}
+
+.approval-trail strong {
+  display: block;
+  color: var(--text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.approval-trail small {
+  color: var(--text-faint);
+  font-size: 10px;
+}
+
+.approval-trail p {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+
+/* --------------------------------------------------------------------------
+   Request person header
+   -------------------------------------------------------------------------- */
+
+.request-detail__person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.request-detail__person > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.request-detail__person h3 {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.request-detail__person p {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Photo grids
+   -------------------------------------------------------------------------- */
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 9px;
+}
+
+.photo-grid__image,
+.secure-image-button .secure-image {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface-3);
+}
+
+.secure-image-button {
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.secure-image-button:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.lightbox-modal .modal-panel__body {
+  padding: 12px;
+  background: #081326;
+}
+
+.lightbox-image {
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+/* --------------------------------------------------------------------------
+   Location evidence
+   -------------------------------------------------------------------------- */
+
+.location-evidence {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.location-evidence__item {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.location-evidence__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.location-evidence__address {
+  margin-top: 4px;
+  color: var(--text-soft);
+  font-size: 11.5px;
+}
+
+.location-evidence__hint {
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+/* --------------------------------------------------------------------------
+   Report rate cell
+   -------------------------------------------------------------------------- */
+
+.rate-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 110px;
+}
+
+.rate-cell .progress {
+  flex: 1;
+}
+
+.rate-cell > span {
+  color: var(--text-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
