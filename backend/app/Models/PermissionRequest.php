@@ -19,8 +19,7 @@ class PermissionRequest extends Model
 
     protected $fillable = [
         'user_id', 'department_id', 'office_id', 'type', 'request_date', 'start_time', 'end_time',
-        'reason', 'description', 'status', 'latitude', 'longitude', 'accuracy', 'location_address',
-        'submitted_at', 'reviewed_by', 'reviewed_at', 'review_comment',
+        'reason', 'description', 'status', 'submitted_at', 'reviewed_by', 'reviewed_at', 'review_comment',
     ];
 
     protected function casts(): array
@@ -29,9 +28,6 @@ class PermissionRequest extends Model
             'request_date' => 'date',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
-            'latitude' => 'float',
-            'longitude' => 'float',
-            'accuracy' => 'float',
         ];
     }
 

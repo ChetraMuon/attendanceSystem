@@ -1,0 +1,28 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+
+# Dependencies
+frontend/node_modules/
+backend/node_modules/
+backend/vendor/
+
+# Build output
+frontend/dist/
+frontend/node_modules/.vite/
+
+# Logs
+*.log
+build-backend.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

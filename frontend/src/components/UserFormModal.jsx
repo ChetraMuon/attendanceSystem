@@ -19,6 +19,7 @@ const EMPTY = {
   employee_code: '',
   department_id: '',
   office_id: '',
+  staff_position_id: '',
   role_ids: [],
   permissions: [],
   is_active: true,
@@ -48,6 +49,7 @@ function buildInitial(user, defaults) {
     employee_code: user.employee_code || '',
     department_id: user.department_id || user.department?.id || '',
     office_id: user.office_id || user.office?.id || '',
+    staff_position_id: user.staff_position_id || user.staff_position?.id || '',
     role_ids: (user.roles || []).map((role) => role.id),
     permissions: [],
     is_active: user.is_active !== false,
@@ -104,6 +106,11 @@ export default function UserFormModal({ open, onClose, level = 'staff', user = n
   const resolvedDepartmentId = requiresDepartment
     ? form.department_id
     : reference.offices.find((office) => String(office.id) === String(form.office_id))?.department_id || form.department_id;
+
+  const positionsForDepartment = useMemo(
+    () => reference.staff_positions.filter((position) => String(position.department_id) === String(resolvedDepartmentId)),
+    [reference.staff_positions, resolvedDepartmentId]
+  );
 
   const availableRoles = useMemo(
     () =>
@@ -169,6 +176,8 @@ export default function UserFormModal({ open, onClose, level = 'staff', user = n
     } else {
       payload.office_id = form.office_id ? Number(form.office_id) : null;
     }
+
+    if (isStaff) payload.staff_position_id = form.staff_position_id ? Number(form.staff_position_id) : null;
 
     if (form.role_ids.length) payload.role_ids = form.role_ids.map(Number);
     if (managePermissions) payload.permissions = form.permissions;
@@ -337,6 +346,7 @@ export default function UserFormModal({ open, onClose, level = 'staff', user = n
                       ...current,
                       department_id: event.target.value,
                       office_id: '',
+                      staff_position_id: '',
                     }));
                   }}
                   placeholder="All departments"
@@ -364,6 +374,16 @@ export default function UserFormModal({ open, onClose, level = 'staff', user = n
                 </SelectInput>
               </Field>
             </>
+          )}
+
+          {isStaff && (
+            <Field label="Position" error={errors.staff_position_id} hint="Positions are created by your department manager.">
+              <SelectInput value={form.staff_position_id} onChange={set('staff_position_id')} placeholder="Select a position">
+                {positionsForDepartment.map((position) => (
+                  <option value={position.id} key={position.id}>{position.title}</option>
+                ))}
+              </SelectInput>
+            </Field>
           )}
 
           <Field label="Account status" span>

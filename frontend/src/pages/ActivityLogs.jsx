@@ -183,7 +183,7 @@ export default function ActivityLogs() {
                         <Badge tone={actionTone(log.action)}>{log.action}</Badge>
                         {log.user ? (
                           <span className="activity-item__user">
-                            <Avatar name={log.user.name} size="xxs" />
+                            <Avatar name={log.user.name} src={log.user.avatar_url} size="xxs" />
                             {log.user.name}
                           </span>
                         ) : (

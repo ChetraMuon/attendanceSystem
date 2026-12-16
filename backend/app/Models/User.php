@@ -23,7 +23,7 @@ class User extends Authenticatable
     public const LEVEL_STAFF = 'staff';
 
     protected $fillable = [
-        'name', 'email', 'username', 'password', 'level', 'department_id', 'office_id',
+        'name', 'email', 'username', 'password', 'level', 'department_id', 'office_id', 'staff_position_id',
         'employee_code', 'job_title', 'phone', 'avatar_path', 'is_active', 'last_login_at',
     ];
 
@@ -51,6 +51,11 @@ class User extends Authenticatable
     public function office(): BelongsTo
     {
         return $this->belongsTo(Office::class);
+    }
+
+    public function staffPosition(): BelongsTo
+    {
+        return $this->belongsTo(StaffPosition::class);
     }
 
     public function staffProfile(): HasOne
@@ -169,5 +174,14 @@ class User extends Authenticatable
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    public function avatarUrl(): ?string
+    {
+        if (! $this->avatar_path) {
+            return null;
+        }
+
+        return '/api/users/'.$this->id.'/avatar?v='.substr(md5($this->avatar_path), 0, 10);
     }
 }

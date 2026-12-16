@@ -20,10 +20,6 @@ return new class extends Migration
             $table->string('reason');
             $table->text('description')->nullable();
             $table->string('status', 20)->default('pending')->index();
-            $table->decimal('latitude', 10, 7)->nullable();
-            $table->decimal('longitude', 10, 7)->nullable();
-            $table->decimal('accuracy', 10, 2)->nullable();
-            $table->string('location_address')->nullable();
             $table->timestamp('submitted_at')->nullable();
             $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('reviewed_at')->nullable();
@@ -59,10 +55,6 @@ return new class extends Migration
             $table->time('expected_end_time');
             $table->text('description')->nullable();
             $table->string('status', 20)->default('pending')->index();
-            $table->decimal('latitude', 10, 7)->nullable();
-            $table->decimal('longitude', 10, 7)->nullable();
-            $table->decimal('accuracy', 10, 2)->nullable();
-            $table->string('location_address')->nullable();
             $table->timestamp('submitted_at')->nullable();
             $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('reviewed_at')->nullable();

@@ -19,8 +19,8 @@ class FieldWorkRequest extends Model
 
     protected $fillable = [
         'user_id', 'department_id', 'office_id', 'title', 'destination', 'work_date', 'start_time',
-        'expected_end_time', 'description', 'status', 'latitude', 'longitude', 'accuracy',
-        'location_address', 'submitted_at', 'reviewed_by', 'reviewed_at', 'review_comment',
+        'expected_end_time', 'description', 'status', 'assigned_by', 'submitted_at', 'reviewed_by', 'reviewed_at',
+        'review_comment',
     ];
 
     protected function casts(): array
@@ -29,9 +29,6 @@ class FieldWorkRequest extends Model
             'work_date' => 'date',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
-            'latitude' => 'float',
-            'longitude' => 'float',
-            'accuracy' => 'float',
         ];
     }
 
@@ -43,6 +40,16 @@ class FieldWorkRequest extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function assignedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_by');
+    }
+
+    public function assignmentTitle(): BelongsTo
+    {
+        return $this->belongsTo(AssignmentTitle::class);
     }
 
     public function department(): BelongsTo
@@ -68,6 +75,19 @@ class FieldWorkRequest extends Model
     public function isPending(): bool
     {
         return $this->status === self::STATUS_PENDING;
+    }
+
+    public function scopeApprovedDepartmentAssignmentForAttendance($query, User $staff, string $date)
+    {
+        return $query
+            ->where('user_id', $staff->id)
+            ->where('department_id', $staff->department_id)
+            ->whereDate('work_date', $date)
+            ->where('status', self::STATUS_APPROVED)
+            ->whereNotNull('assigned_by')
+            ->whereHas('assignedBy', fn ($manager) => $manager
+                ->where('level', User::LEVEL_DEPARTMENT)
+                ->where('department_id', $staff->department_id));
     }
 
     public function scopeForScope($query, User $actor)

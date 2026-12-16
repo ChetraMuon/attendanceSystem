@@ -21,6 +21,7 @@ import { Field, SelectInput } from '../components/FormField';
 import UserFormModal from '../components/UserFormModal';
 import StaffDetailModal from '../components/StaffDetailModal';
 import TemporaryPasswordModal from '../components/TemporaryPasswordModal';
+import StaffPositionsModal from '../components/StaffPositionsModal';
 import { formatDate, formatDateTime } from '../utils/format';
 
 export default function Staff() {
@@ -33,6 +34,7 @@ export default function Staff() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
+  const [positionsOpen, setPositionsOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [detailId, setDetailId] = useState(null);
   const [tempPassword, setTempPassword] = useState(null);
@@ -57,8 +59,7 @@ export default function Staff() {
   }, [debouncedSearch, officeId, departmentId, status]);
 
   const openCreate = () => {
-    setEditing(null);
-    setFormOpen(true);
+    navigate('/staff/add');
   };
 
   const openEdit = (member) => {
@@ -115,10 +116,18 @@ export default function Staff() {
         title="Staff directory"
         description="Manage staff accounts, office assignments, roles and employment details."
         actions={
-          <button type="button" className="btn btn--primary" onClick={openCreate}>
-            <Icon name="user-plus" size={16} />
-            Add staff
-          </button>
+          <>
+            {user?.level === 'department' && (
+              <button type="button" className="btn btn--outline" onClick={() => setPositionsOpen(true)}>
+                <Icon name="briefcase" size={16} />
+                Manage positions
+              </button>
+            )}
+            <button type="button" className="btn btn--primary" onClick={openCreate}>
+              <Icon name="user-plus" size={16} />
+              Add staff
+            </button>
+          </>
         }
         meta={
           <span className="scope-chip">
@@ -192,6 +201,7 @@ export default function Staff() {
                   <tr>
                     <th>Staff member</th>
                     <th>Employee code</th>
+                    <th>Position</th>
                     <th>Office</th>
                     <th>Roles</th>
                     <th>Status</th>
@@ -204,7 +214,7 @@ export default function Staff() {
                     <tr key={member.id}>
                       <td>
                         <div className="table-person">
-                          <Avatar name={member.name} size="sm" />
+                          <Avatar name={member.name} src={member.avatar_url} size="sm" />
                           <div>
                             <button type="button" className="table-person__link" onClick={() => setDetailId(member.id)}>
                               {member.name}
@@ -215,6 +225,9 @@ export default function Staff() {
                       </td>
                       <td>
                         <code className="code-chip">{member.employee_code || '—'}</code>
+                      </td>
+                      <td>
+                        <strong className="cell-primary">{member.staff_position?.title || '—'}</strong>
                       </td>
                       <td>
                         <strong className="cell-primary">{member.office?.name || '—'}</strong>
@@ -302,6 +315,8 @@ export default function Staff() {
         user={editing}
         onSaved={() => refresh()}
       />
+
+      <StaffPositionsModal open={positionsOpen} onClose={() => setPositionsOpen(false)} />
 
       <StaffDetailModal
         staffId={detailId}

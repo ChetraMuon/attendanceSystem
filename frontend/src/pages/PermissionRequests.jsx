@@ -18,10 +18,8 @@ import Modal from '../components/Modal';
 import Spinner, { TableSkeleton } from '../components/Spinner';
 import { ErrorBlock } from '../components/DataState';
 import { Field, SelectInput, TextArea, TextInput } from '../components/FormField';
-import LocationCapture from '../components/LocationCapture';
 import PhotoUploader from '../components/PhotoUploader';
 import SecureImage from '../components/SecureImage';
-import MiniMap from '../components/MiniMap';
 import {
   formatDate,
   formatDateTime,
@@ -37,8 +35,6 @@ const STATUS_TABS = [
   { value: 'rejected', label: 'Rejected' },
 ];
 
-const EMPTY_LOCATION = { latitude: '', longitude: '', accuracy: null, address: '' };
-
 function NewRequestModal({ open, onClose, onCreated }) {
   const toast = useToast();
   const { reference } = useAppData();
@@ -50,7 +46,6 @@ function NewRequestModal({ open, onClose, onCreated }) {
     reason: '',
     description: '',
   });
-  const [location, setLocation] = useState(EMPTY_LOCATION);
   const [photos, setPhotos] = useState([]);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -65,7 +60,6 @@ function NewRequestModal({ open, onClose, onCreated }) {
       reason: '',
       description: '',
     });
-    setLocation(EMPTY_LOCATION);
     setPhotos([]);
     setErrors({});
   }, [open]);
@@ -78,9 +72,6 @@ function NewRequestModal({ open, onClose, onCreated }) {
     if (!form.start_time || !form.end_time) nextErrors.end_time = 'Select a start and end time.';
     if (form.start_time && form.end_time && form.end_time <= form.start_time) nextErrors.end_time = 'The end time must be after the start time.';
     if (!form.reason.trim()) nextErrors.reason = 'A short reason is required.';
-    if (location.latitude === '' || location.longitude === '') {
-      nextErrors.location = 'Capture your GPS location before submitting.';
-    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
@@ -90,10 +81,6 @@ function NewRequestModal({ open, onClose, onCreated }) {
       Object.entries(form).forEach(([key, value]) => {
         if (value !== '' && value !== null) payload.append(key, value);
       });
-      payload.append('latitude', String(location.latitude));
-      payload.append('longitude', String(location.longitude));
-      if (location.accuracy !== null && location.accuracy !== '') payload.append('accuracy', String(location.accuracy));
-      if (location.address) payload.append('location_address', location.address);
       photos.forEach((photo) => payload.append('photos[]', photo));
 
       const response = await api.post('/permission-requests', payload);
@@ -101,7 +88,7 @@ function NewRequestModal({ open, onClose, onCreated }) {
       onCreated?.(response.data);
       onClose();
     } catch (error) {
-      setErrors({ ...getValidationErrors(error), location: error.response?.data?.errors?.latitude?.[0] });
+      setErrors(getValidationErrors(error));
       toast.error(getErrorMessage(error));
     } finally {
       setSaving(false);
@@ -183,19 +170,6 @@ function NewRequestModal({ open, onClose, onCreated }) {
         </Field>
 
         <div className="field field--span">
-          <span className="field__label">
-            GPS location <span className="field__required">*</span>
-          </span>
-          <LocationCapture value={location} onChange={setLocation} />
-          {errors.location && (
-            <p className="field__error">
-              <Icon name="alert-circle" size={13} />
-              {errors.location}
-            </p>
-          )}
-        </div>
-
-        <div className="field field--span">
           <span className="field__label">Supporting photos</span>
           <PhotoUploader files={photos} onChange={setPhotos} />
         </div>
@@ -250,10 +224,6 @@ function RequestDetailModal({ request, open, onClose, canApprove, onReviewed }) 
     }
   };
 
-  const location = request.latitude && request.longitude
-    ? { latitude: request.latitude, longitude: request.longitude }
-    : null;
-
   return (
     <>
       <Modal
@@ -285,7 +255,7 @@ function RequestDetailModal({ request, open, onClose, canApprove, onReviewed }) 
         }
       >
         <div className="request-detail__person">
-          <Avatar name={request.user?.name || 'Staff'} size="lg" />
+          <Avatar name={request.user?.name || 'Staff'} src={request.user?.avatar_url} size="lg" />
           <div>
             <h3>{request.user?.name || 'Staff member'}</h3>
             <p>
@@ -333,21 +303,6 @@ function RequestDetailModal({ request, open, onClose, canApprove, onReviewed }) 
         )}
 
         <div className="detail-grid">
-          <div className="detail-block">
-            <h4>Location evidence</h4>
-            {location ? (
-              <MiniMap latitude={location.latitude} longitude={location.longitude} label={request.location_address || 'Request location'} height={190} />
-            ) : (
-              <p className="cell-muted">No coordinates were attached to this request.</p>
-            )}
-            {request.location_address && (
-              <p className="detail-block__muted">
-                <Icon name="map-pin" size={14} />
-                {request.location_address}
-              </p>
-            )}
-          </div>
-
           <div className="detail-block">
             <h4>Approval trail</h4>
             {(request.approvals || []).length ? (
@@ -464,7 +419,7 @@ export default function PermissionRequests() {
       <PageHeader
         eyebrow="Permission requests"
         title="Time-away requests"
-        description="Submit, review and audit personal or medical time-away requests with GPS and photo evidence."
+        description="Submit, review and audit personal or medical time-away requests with supporting photo evidence."
         actions={
           hasPermission('submit_permission_requests') ? (
             <button type="button" className="btn btn--primary" onClick={() => setFormOpen(true)}>
@@ -557,7 +512,7 @@ export default function PermissionRequests() {
                     <tr key={request.id}>
                       <td>
                         <div className="table-person">
-                          <Avatar name={request.user?.name || 'Staff'} size="xs" />
+                          <Avatar name={request.user?.name || 'Staff'} src={request.user?.avatar_url} size="xs" />
                           <div>
                             <strong>{request.user?.name || '—'}</strong>
                             <small>{request.user?.employee_code || request.office?.name || '—'}</small>
@@ -580,13 +535,7 @@ export default function PermissionRequests() {
                               {request.photos.length}
                             </span>
                           )}
-                          {request.latitude && (
-                            <span className="evidence-chip">
-                              <Icon name="map-pin" size={13} />
-                              GPS
-                            </span>
-                          )}
-                          {!request.photos?.length && !request.latitude && <span className="cell-muted">—</span>}
+                          {!request.photos?.length && <span className="cell-muted">—</span>}
                         </span>
                       </td>
                       <td>{formatDateTime(request.submitted_at || request.created_at, { hour: '2-digit', minute: '2-digit' })}</td>

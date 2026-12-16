@@ -44,11 +44,11 @@ export default function StaffDetailModal({ staffId, open, onClose, onEdit }) {
       {user && (
         <>
           <div className="profile-hero">
-            <Avatar name={user.name} size="xl" />
+            <Avatar name={user.name} src={user.avatar_url} size="xl" />
             <div className="profile-hero__copy">
               <h3>{user.name}</h3>
               <p>
-                {user.job_title || profile.designation || LEVEL_LABELS[user.level]}
+                {user.staff_position?.title || user.job_title || profile.designation || LEVEL_LABELS[user.level]}
                 {user.office?.name ? ` · ${user.office.name}` : ''}
               </p>
               <div className="profile-hero__badges">
@@ -113,7 +113,7 @@ export default function StaffDetailModal({ staffId, open, onClose, onEdit }) {
               <ul className="detail-list">
                 <li>
                   <Icon name="briefcase" size={15} />
-                  <span>{profile.designation || user.job_title || 'No designation'}</span>
+                  <span>{user.staff_position?.title || profile.designation || user.job_title || 'No designation'}</span>
                 </li>
                 <li>
                   <Icon name="calendar" size={15} />

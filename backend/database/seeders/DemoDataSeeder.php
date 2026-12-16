@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Attendance;
-use App\Models\AttendanceLocation;
 use App\Models\CompanyIpAddress;
 use App\Models\Department;
 use App\Models\FieldWorkRequest;
@@ -60,12 +59,14 @@ class DemoDataSeeder extends Seeder
                 'name' => 'HQ Main Office',
                 'address' => '100 Ayala Avenue',
                 'city' => 'Makati City',
-                'latitude' => 14.5547,
-                'longitude' => 121.0244,
                 'phone' => '+63 2 8555 0101',
                 'email' => 'main@attendance.test',
                 'work_start_time' => '08:00:00',
                 'work_end_time' => '17:00:00',
+                'morning_start_time' => '08:00:00',
+                'morning_end_time' => '12:00:00',
+                'afternoon_start_time' => '13:00:00',
+                'afternoon_end_time' => '17:00:00',
                 'is_active' => true,
             ]),
             'HQ-ANNEX' => Office::updateOrCreate(['code' => 'HQ-ANNEX'], [
@@ -73,12 +74,14 @@ class DemoDataSeeder extends Seeder
                 'name' => 'HQ Annex',
                 'address' => '22 Legazpi Street',
                 'city' => 'Makati City',
-                'latitude' => 14.5567,
-                'longitude' => 121.0182,
                 'phone' => '+63 2 8555 0102',
                 'email' => 'annex@attendance.test',
                 'work_start_time' => '08:00:00',
                 'work_end_time' => '17:00:00',
+                'morning_start_time' => '08:00:00',
+                'morning_end_time' => '12:00:00',
+                'afternoon_start_time' => '13:00:00',
+                'afternoon_end_time' => '17:00:00',
                 'is_active' => true,
             ]),
             'FIN-DT' => Office::updateOrCreate(['code' => 'FIN-DT'], [
@@ -86,12 +89,14 @@ class DemoDataSeeder extends Seeder
                 'name' => 'Finance Downtown',
                 'address' => '88 Bonifacio High Street',
                 'city' => 'Taguig City',
-                'latitude' => 14.5509,
-                'longitude' => 121.0489,
                 'phone' => '+63 2 8555 0201',
                 'email' => 'downtown.finance@attendance.test',
                 'work_start_time' => '08:30:00',
                 'work_end_time' => '17:30:00',
+                'morning_start_time' => '08:30:00',
+                'morning_end_time' => '12:00:00',
+                'afternoon_start_time' => '13:00:00',
+                'afternoon_end_time' => '17:30:00',
                 'is_active' => true,
             ]),
             'FIN-NORTH' => Office::updateOrCreate(['code' => 'FIN-NORTH'], [
@@ -99,12 +104,14 @@ class DemoDataSeeder extends Seeder
                 'name' => 'Finance North',
                 'address' => '7 North Avenue',
                 'city' => 'Quezon City',
-                'latitude' => 14.6760,
-                'longitude' => 121.0437,
                 'phone' => '+63 2 8555 0202',
                 'email' => 'north.finance@attendance.test',
                 'work_start_time' => '08:00:00',
                 'work_end_time' => '17:00:00',
+                'morning_start_time' => '08:00:00',
+                'morning_end_time' => '12:00:00',
+                'afternoon_start_time' => '13:00:00',
+                'afternoon_end_time' => '17:00:00',
                 'is_active' => true,
             ]),
             'OPS-WH' => Office::updateOrCreate(['code' => 'OPS-WH'], [
@@ -112,12 +119,14 @@ class DemoDataSeeder extends Seeder
                 'name' => 'Operations Warehouse',
                 'address' => '12 Quezon Avenue',
                 'city' => 'Quezon City',
-                'latitude' => 14.6302,
-                'longitude' => 121.0023,
                 'phone' => '+63 2 8555 0301',
                 'email' => 'warehouse@attendance.test',
                 'work_start_time' => '07:00:00',
                 'work_end_time' => '16:00:00',
+                'morning_start_time' => '07:00:00',
+                'morning_end_time' => '12:00:00',
+                'afternoon_start_time' => '13:00:00',
+                'afternoon_end_time' => '16:00:00',
                 'is_active' => true,
             ]),
         ];
@@ -314,7 +323,9 @@ class DemoDataSeeder extends Seeder
                 }
 
                 $isLate = $seed === 2 || $seed === 3;
-                $checkIn = $date->copy()->setTimeFromTimeString($office->work_start_time ?: '08:00:00');
+                $morningStart = $office->morning_start_time ?: $office->work_start_time ?: '08:00:00';
+                $afternoonEnd = $office->afternoon_end_time ?: $office->work_end_time ?: '17:00:00';
+                $checkIn = $date->copy()->setTimeFromTimeString($morningStart);
 
                 if ($date->isToday()) {
                     $checkIn = now()->subMinutes(25 + ($index * 9));
@@ -322,17 +333,16 @@ class DemoDataSeeder extends Seeder
                     $checkIn = $checkIn->addMinutes($isLate ? 35 + ($index % 20) : -10 + ($index % 12));
                 }
 
-                $lateMinutes = $checkIn->greaterThan(
-                    $date->copy()->setTimeFromTimeString($office->work_start_time ?: '08:00:00')->addMinutes(10)
-                )
-                    ? (int) $date->copy()->setTimeFromTimeString($office->work_start_time ?: '08:00:00')->addMinutes(10)->diffInMinutes($checkIn)
+                $lateThreshold = $date->copy()->setTimeFromTimeString($morningStart)->addMinutes(10);
+                $lateMinutes = $checkIn->greaterThan($lateThreshold)
+                    ? (int) $lateThreshold->diffInMinutes($checkIn)
                     : 0;
 
                 $checkOut = null;
                 $worked = 0;
 
                 if (! $date->isToday()) {
-                    $checkOut = $date->copy()->setTimeFromTimeString($office->work_end_time ?: '17:00:00')->addMinutes($index % 40);
+                    $checkOut = $date->copy()->setTimeFromTimeString($afternoonEnd)->addMinutes($index % 40);
                     $worked = max(0, (int) $checkIn->diffInMinutes($checkOut));
                 } elseif (now()->hour >= 13 && $index % 3 === 0) {
                     $checkOut = now()->subMinutes(10);
@@ -354,32 +364,6 @@ class DemoDataSeeder extends Seeder
                     ]
                 );
 
-                $lat = (float) ($office->latitude ?: 14.5547) + (mt_rand(-300, 300) / 100000);
-                $lng = (float) ($office->longitude ?: 121.0244) + (mt_rand(-300, 300) / 100000);
-
-                AttendanceLocation::updateOrCreate(
-                    ['attendance_id' => $attendance->id, 'type' => 'check_in'],
-                    [
-                        'ip_address' => '127.0.0.1',
-                        'latitude' => $lat,
-                        'longitude' => $lng,
-                        'accuracy' => 12.5,
-                        'address' => $office->name.', '.$office->city,
-                    ]
-                );
-
-                if ($checkOut) {
-                    AttendanceLocation::updateOrCreate(
-                        ['attendance_id' => $attendance->id, 'type' => 'check_out'],
-                        [
-                            'ip_address' => '127.0.0.1',
-                            'latitude' => $lat,
-                            'longitude' => $lng,
-                            'accuracy' => 14.0,
-                            'address' => $office->name.', '.$office->city,
-                        ]
-                    );
-                }
             }
         }
     }
@@ -403,10 +387,6 @@ class DemoDataSeeder extends Seeder
                 'end_time' => '15:30:00',
                 'description' => 'I need to visit the bank to finalize documents for a housing loan.',
                 'status' => PermissionRequest::STATUS_PENDING,
-                'latitude' => 14.5547,
-                'longitude' => 121.0244,
-                'accuracy' => 10.0,
-                'location_address' => 'HQ Main Office, Makati City',
                 'submitted_at' => now()->subHours(3),
             ]
         );
@@ -425,10 +405,6 @@ class DemoDataSeeder extends Seeder
                 'end_time' => '17:00:00',
                 'description' => 'Annual medical check-up with supporting medical certificate.',
                 'status' => PermissionRequest::STATUS_APPROVED,
-                'latitude' => 14.5547,
-                'longitude' => 121.0244,
-                'accuracy' => 8.0,
-                'location_address' => 'HQ Main Office, Makati City',
                 'submitted_at' => now()->subDay(),
                 'reviewed_by' => $officeUser->id,
                 'reviewed_at' => now()->subHours(20),
@@ -450,10 +426,6 @@ class DemoDataSeeder extends Seeder
                 'end_time' => '12:00:00',
                 'description' => 'Personal errand during work hours.',
                 'status' => PermissionRequest::STATUS_REJECTED,
-                'latitude' => 14.5547,
-                'longitude' => 121.0244,
-                'accuracy' => 11.0,
-                'location_address' => 'HQ Main Office, Makati City',
                 'submitted_at' => now()->subDays(5),
                 'reviewed_by' => $officeUser->id,
                 'reviewed_at' => now()->subDays(4),
@@ -475,10 +447,6 @@ class DemoDataSeeder extends Seeder
                 'expected_end_time' => '12:00:00',
                 'description' => 'Meet the client to collect signed onboarding documents and verify site requirements.',
                 'status' => FieldWorkRequest::STATUS_PENDING,
-                'latitude' => 14.5532,
-                'longitude' => 121.0475,
-                'accuracy' => 9.0,
-                'location_address' => 'BGC Corporate Center, Taguig',
                 'submitted_at' => now()->subHours(2),
             ]
         );
@@ -497,10 +465,6 @@ class DemoDataSeeder extends Seeder
                 'expected_end_time' => '17:00:00',
                 'description' => 'Coordinate payroll release and collect signed bank documents.',
                 'status' => FieldWorkRequest::STATUS_APPROVED,
-                'latitude' => 14.5876,
-                'longitude' => 121.0610,
-                'accuracy' => 12.0,
-                'location_address' => 'Ortigas Center, Pasig City',
                 'submitted_at' => now()->subDay(),
                 'reviewed_by' => $officeUser->id,
                 'reviewed_at' => now()->subHours(18),
@@ -569,18 +533,18 @@ class DemoDataSeeder extends Seeder
                 $ratio = $y / $height;
                 $color = imagecolorallocate(
                     $image,
-                    (int) (15 + 20 * $ratio),
-                    (int) (45 + 65 * $ratio),
-                    (int) (120 + 80 * $ratio)
+                    (int) (5 + 12 * $ratio),
+                    (int) (58 + 70 * $ratio),
+                    (int) (38 + 60 * $ratio)
                 );
                 imageline($image, 0, $y, $width, $y, $color);
             }
 
             $white = imagecolorallocate($image, 255, 255, 255);
-            $soft = imagecolorallocate($image, 191, 219, 254);
+            $soft = imagecolorallocate($image, 180, 235, 205);
             imagestring($image, 5, 40, 50, 'ATTENDANCEHUB', $white);
             imagestring($image, 4, 40, 120, 'DEMO SUPPORTING EVIDENCE', $soft);
-            imagestring($image, 3, 40, 170, 'Uploaded with GPS coordinates and submission timestamp.', $soft);
+            imagestring($image, 3, 40, 170, 'Uploaded as supporting evidence.', $soft);
             imagestring($image, 2, 40, 380, 'This image is generated automatically for demonstration data.', $soft);
 
             ob_start();

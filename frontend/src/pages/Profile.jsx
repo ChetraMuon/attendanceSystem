@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import api, { getErrorMessage, getValidationErrors } from '../api/client';
+import useApi from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import PageHeader from '../components/PageHeader';
@@ -9,7 +10,7 @@ import Badge from '../components/Badge';
 import Icon from '../components/Icon';
 import Spinner from '../components/Spinner';
 import { Field, TextInput } from '../components/FormField';
-import { formatDate, formatDateTime, LEVEL_LABELS } from '../utils/format';
+import { formatDate, formatDateTime, formatTime, LEVEL_LABELS, minutesToHours } from '../utils/format';
 
 const EMPTY_PROFILE = { name: '', email: '', username: '', phone: '', job_title: '' };
 const EMPTY_PASSWORD = { current_password: '', password: '', password_confirmation: '' };
@@ -17,6 +18,8 @@ const EMPTY_PASSWORD = { current_password: '', password: '', password_confirmati
 export default function Profile() {
   const { user, refreshUser, hasPermission } = useAuth();
   const toast = useToast();
+  const { data: personalResponse } = useApi('/me');
+  const personalData = personalResponse?.personal_data;
   const [profile, setProfile] = useState(EMPTY_PROFILE);
   const [profileErrors, setProfileErrors] = useState({});
   const [savingProfile, setSavingProfile] = useState(false);
@@ -24,6 +27,18 @@ export default function Profile() {
   const [passwordErrors, setPasswordErrors] = useState({});
   const [savingPassword, setSavingPassword] = useState(false);
   const [showPasswords, setShowPasswords] = useState(false);
+  const avatarInputRef = useRef(null);
+  const [avatarPreview, setAvatarPreview] = useState(null);
+  const [avatarError, setAvatarError] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
+
+  useEffect(
+    () => () => {
+      if (avatarPreview) URL.revokeObjectURL(avatarPreview);
+    },
+    [avatarPreview]
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -87,6 +102,56 @@ export default function Profile() {
     }
   };
 
+  const handleAvatarFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setAvatarError('');
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setAvatarError('Choose a JPG, PNG or WebP image.');
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarError('The photo must be 2 MB or smaller.');
+      return;
+    }
+
+    setAvatarPreview(URL.createObjectURL(file));
+    setUploadingAvatar(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('avatar', file);
+      const response = await api.post('/profile/avatar', formData);
+      await refreshUser();
+      toast.success(response.message || 'Profile photo updated.');
+    } catch (error) {
+      setAvatarError(getValidationErrors(error).avatar || getErrorMessage(error));
+      toast.error(getErrorMessage(error));
+    } finally {
+      setUploadingAvatar(false);
+      setAvatarPreview(null);
+    }
+  };
+
+  const removeAvatar = async () => {
+    setAvatarError('');
+    setRemovingAvatar(true);
+    try {
+      const response = await api.delete('/profile/avatar');
+      await refreshUser();
+      toast.success(response.message || 'Profile photo removed.');
+    } catch (error) {
+      setAvatarError(getErrorMessage(error));
+      toast.error(getErrorMessage(error));
+    } finally {
+      setRemovingAvatar(false);
+    }
+  };
+
   if (!user) return null;
 
   const permissions = user.permissions || [];
@@ -109,10 +174,63 @@ export default function Profile() {
       <div className="profile-layout">
         <div className="profile-sidebar">
           <SectionCard className="profile-summary" bodyClassName="profile-summary__body">
-            <Avatar name={user.name} size="xxl" className="profile-summary__avatar" />
+            <div className="profile-avatar-editor">
+              <Avatar
+                name={user.name}
+                src={avatarPreview || user.avatar_url}
+                size="xxl"
+                className="profile-summary__avatar"
+              />
+              <button
+                type="button"
+                className="profile-avatar-editor__upload"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={uploadingAvatar}
+                aria-label="Change profile photo"
+                title="Change profile photo"
+              >
+                {uploadingAvatar ? <Spinner size="sm" /> : <Icon name="camera" size={15} />}
+              </button>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleAvatarFile}
+                hidden
+              />
+            </div>
             <h2>{user.name}</h2>
             <p>{user.job_title || profileData.designation || LEVEL_LABELS[user.level]}</p>
             <Badge status={user.level} />
+            <div className="profile-photo-actions">
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={uploadingAvatar}
+              >
+                {uploadingAvatar ? <Spinner size="sm" /> : <Icon name="camera" size={15} />}
+                {uploadingAvatar ? 'Uploading…' : user.avatar_url ? 'Change photo' : 'Upload photo'}
+              </button>
+              {user.avatar_url && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={removeAvatar}
+                  disabled={removingAvatar || uploadingAvatar}
+                >
+                  {removingAvatar ? <Spinner size="sm" /> : <Icon name="trash" size={15} />}
+                  Remove
+                </button>
+              )}
+            </div>
+            {avatarError && (
+              <p className="field__error profile-photo-error">
+                <Icon name="alert-circle" size={13} />
+                {avatarError}
+              </p>
+            )}
+            <p className="profile-photo-hint">JPG, PNG or WebP · square images work best · max 2 MB</p>
             <ul className="profile-facts">
               <li>
                 <Icon name="mail" size={15} />
@@ -161,6 +279,73 @@ export default function Profile() {
         </div>
 
         <div className="profile-content">
+          {personalData && (
+            <SectionCard
+              title="My personal data"
+              subtitle="Only your own attendance and request records are shown."
+              icon="activity"
+            >
+              <div className="detail-grid detail-grid--stats">
+                <div className="detail-stat">
+                  <span>Attendance this month</span>
+                  <strong>{personalData.attendance_this_month}</strong>
+                  <small>{personalData.late_this_month} late day(s)</small>
+                </div>
+                <div className="detail-stat">
+                  <span>Time worked</span>
+                  <strong>{minutesToHours(personalData.worked_minutes_this_month)}</strong>
+                  <small>This month</small>
+                </div>
+                <div className="detail-stat">
+                  <span>Permission requests</span>
+                  <strong>{personalData.pending_permission_requests}</strong>
+                  <small>Pending</small>
+                </div>
+                <div className="detail-stat">
+                  <span>Field work</span>
+                  <strong>{personalData.pending_field_work}</strong>
+                  <small>Pending confirmation</small>
+                </div>
+              </div>
+
+              <div className="detail-grid" style={{ marginTop: 16 }}>
+                <div className="detail-block">
+                  <h4>Recent attendance</h4>
+                  {(personalData.recent_attendance || []).length ? (
+                    (personalData.recent_attendance || []).map((record) => (
+                      <p key={record.id} className="detail-block__muted">
+                        {formatDate(record.attendance_date)} · {formatTime(record.check_in_at)}–{formatTime(record.check_out_at)} · {minutesToHours(record.worked_minutes)}
+                      </p>
+                    ))
+                  ) : (
+                    <p className="cell-muted">No attendance records yet.</p>
+                  )}
+                </div>
+                <div className="detail-block">
+                  <h4>Recent requests</h4>
+                  {(personalData.recent_permission_requests || []).length ? (
+                    (personalData.recent_permission_requests || []).slice(0, 3).map((request) => (
+                      <p key={`permission-${request.id}`} className="detail-block__muted">
+                        {request.reason} · {formatDate(request.request_date)} · <Badge status={request.status} dot />
+                      </p>
+                    ))
+                  ) : (
+                    <p className="cell-muted">No permission requests yet.</p>
+                  )}
+                  {(personalData.recent_field_work || []).length ? (
+                    (personalData.recent_field_work || []).slice(0, 3).map((request) => (
+                      <p key={`field-${request.id}`} className="detail-block__muted">
+                        {request.title} · {formatDate(request.work_date)} · <Badge status={request.status} dot />
+                      </p>
+                    ))
+                  ) : (
+                    <p className="cell-muted">No field-work assignments yet.</p>
+                  )}
+                </div>
+              </div>
+            </SectionCard>
+          )}
+
           <SectionCard
             title="Personal information"
             subtitle="This information appears on attendance reports and approval records."

@@ -9,12 +9,14 @@ use App\Http\Resources\AttendanceResource;
 use App\Http\Resources\UserResource;
 use App\Models\Attendance;
 use App\Models\StaffProfile;
+use App\Models\StaffPosition;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class StaffController extends Controller
 {
@@ -29,7 +31,7 @@ class StaffController extends Controller
             ->where('level', User::LEVEL_STAFF)
             ->with([
                 'department:id,name,code', 'office:id,name,code,department_id',
-                'roles.permissions', 'directPermissions', 'staffProfile', 'todayAttendance.locations',
+                'staffPosition:id,department_id,title', 'roles.permissions', 'directPermissions', 'staffProfile', 'todayAttendance',
             ])
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->string('search')->toString();
@@ -57,12 +59,13 @@ class StaffController extends Controller
         $actor = $request->user();
         $data = $request->validated();
         $organization = $this->resolveOrganization($actor, User::LEVEL_STAFF, $data);
+        $this->validateStaffPosition($data['staff_position_id'] ?? null, $organization['department_id']);
         $roles = $this->validatedRoles($actor, $data['role_ids'], User::LEVEL_STAFF, $organization['department_id']);
         $extraPermissions = $this->validatedExtraPermissions($actor, $data['permissions'] ?? []);
 
         $employeeCode = $data['employee_code'] ?? $this->generateEmployeeCode('STF');
 
-        $userData = Arr::only($data, ['name', 'email', 'password', 'phone', 'job_title', 'is_active']);
+        $userData = Arr::only($data, ['name', 'email', 'password', 'phone', 'job_title', 'is_active', 'staff_position_id']);
         $userData['username'] = $data['username'] ?? $this->generateUsername($data['name'], $data['email']);
         $userData['level'] = User::LEVEL_STAFF;
         $userData['department_id'] = $organization['department_id'];
@@ -93,7 +96,7 @@ class StaffController extends Controller
         ActivityLogger::log('staff.created', 'Created staff account '.$user->name, $user);
 
         return $this->success(
-            new UserResource($user->fresh()->load(['department', 'office', 'roles.permissions', 'directPermissions', 'staffProfile', 'todayAttendance'])),
+            new UserResource($user->fresh()->load(['department', 'office', 'staffPosition', 'roles.permissions', 'directPermissions', 'staffProfile', 'todayAttendance'])),
             'Staff account created successfully.',
             null,
             201
@@ -105,7 +108,7 @@ class StaffController extends Controller
         abort_unless($user->level === User::LEVEL_STAFF, 404);
         $this->authorize('view', $user);
 
-        $user->load(['department', 'office', 'roles.permissions', 'directPermissions', 'staffProfile'])
+        $user->load(['department', 'office', 'staffPosition', 'roles.permissions', 'directPermissions', 'staffProfile'])
             ->loadCount('attendances');
 
         $monthRecords = Attendance::where('user_id', $user->id)
@@ -116,14 +119,14 @@ class StaffController extends Controller
             'present_this_month' => $monthRecords->whereNotNull('check_in_at')->count(),
             'late_this_month' => $monthRecords->where('status', 'late')->count(),
             'hours_this_month' => round($monthRecords->sum('worked_minutes') / 60, 1),
-            'last_attendance' => new AttendanceResource($user->attendances()->with('locations')->latest('attendance_date')->first()),
+            'last_attendance' => new AttendanceResource($user->attendances()->latest('attendance_date')->first()),
         ];
 
         return $this->success([
             'user' => new UserResource($user),
             'summary' => $summary,
             'recent_attendance' => AttendanceResource::collection(
-                Attendance::with('locations')->where('user_id', $user->id)->latest('attendance_date')->limit(10)->get()
+                Attendance::where('user_id', $user->id)->latest('attendance_date')->limit(10)->get()
             ),
         ]);
     }
@@ -142,6 +145,10 @@ class StaffController extends Controller
         ], Arr::only($data, ['department_id', 'office_id']));
 
         $organization = $this->resolveOrganization($actor, User::LEVEL_STAFF, $orgSource);
+        $positionId = array_key_exists('staff_position_id', $data)
+            ? $data['staff_position_id']
+            : $user->staff_position_id;
+        $this->validateStaffPosition($positionId, $organization['department_id']);
 
         $roles = array_key_exists('role_ids', $data)
             ? $this->validatedRoles($actor, $data['role_ids'], User::LEVEL_STAFF, $organization['department_id'])
@@ -151,7 +158,7 @@ class StaffController extends Controller
             ? $this->validatedExtraPermissions($actor, $data['permissions'])
             : null;
 
-        $userData = Arr::only($data, ['name', 'email', 'phone', 'job_title', 'employee_code', 'is_active']);
+        $userData = Arr::only($data, ['name', 'email', 'phone', 'job_title', 'employee_code', 'is_active', 'staff_position_id']);
         $userData['username'] = $data['username'] ?? $user->username;
         $userData['department_id'] = $organization['department_id'];
         $userData['office_id'] = $organization['office_id'];
@@ -190,7 +197,7 @@ class StaffController extends Controller
         });
 
         $user->unsetRelation('roles')->unsetRelation('directPermissions');
-        $user->refresh()->load(['department', 'office', 'roles.permissions', 'directPermissions', 'staffProfile', 'todayAttendance']);
+        $user->refresh()->load(['department', 'office', 'staffPosition', 'roles.permissions', 'directPermissions', 'staffProfile', 'todayAttendance']);
 
         ActivityLogger::log('staff.updated', 'Updated staff account '.$user->name, $user);
 
@@ -244,8 +251,25 @@ class StaffController extends Controller
         ActivityLogger::log($user->is_active ? 'staff.activated' : 'staff.deactivated', ($user->is_active ? 'Activated ' : 'Deactivated ').$user->name, $user);
 
         return $this->success(
-            new UserResource($user->load(['department', 'office', 'roles.permissions', 'directPermissions', 'staffProfile', 'todayAttendance'])),
+            new UserResource($user->load(['department', 'office', 'staffPosition', 'roles.permissions', 'directPermissions', 'staffProfile', 'todayAttendance'])),
             $user->is_active ? 'Staff account activated.' : 'Staff account deactivated.'
         );
+    }
+
+    private function validateStaffPosition(?int $positionId, ?int $departmentId): void
+    {
+        if ($positionId === null) {
+            return;
+        }
+
+        if (! $departmentId || ! StaffPosition::query()
+            ->whereKey($positionId)
+            ->where('department_id', $departmentId)
+            ->where('is_active', true)
+            ->exists()) {
+            throw ValidationException::withMessages([
+                'staff_position_id' => 'The selected position is not available in this department.',
+            ]);
+        }
     }
 }

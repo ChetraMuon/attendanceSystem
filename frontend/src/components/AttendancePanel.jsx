@@ -1,13 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import api, { getErrorMessage } from '../api/client';
 import useApi from '../hooks/useApi';
-import useGeolocation from '../hooks/useGeolocation';
 import { useAuth } from '../context/AuthContext';
+import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../context/ToastContext';
 import Icon from './Icon';
 import Badge from './Badge';
 import ButtonSpinner from './Spinner';
-import MiniMap from './MiniMap';
+import Modal from './Modal';
 import { TextArea } from './FormField';
 import { formatDateLong, formatTime, minutesToHours } from '../utils/format';
 
@@ -32,22 +32,19 @@ function LiveClock({ compact = false }) {
 
 export default function AttendancePanel({ compact = false, onChanged }) {
   const { user, refreshUser } = useAuth();
+  const { refreshReference } = useAppData();
   const toast = useToast();
   const { data, loading, error, refresh } = useApi('/attendance/status');
-  const { position, error: locationError, loading: locating, request } = useGeolocation();
   const [submitting, setSubmitting] = useState(null);
   const [notes, setNotes] = useState('');
   const [showNotes, setShowNotes] = useState(false);
-  const [showMap, setShowMap] = useState(!compact);
-  const pendingAction = useRef(null);
+  const [networkAlert, setNetworkAlert] = useState(null);
 
   const attendance = data?.attendance;
   const ipAuthorized = data?.ip_authorized;
+  const attendanceAllowed = data?.attendance_allowed ?? ipAuthorized;
+  const fieldWorkIpExemption = data?.field_work_ip_exemption;
   const status = attendance?.status;
-  const checkInLocation = attendance?.locations?.find((location) => location.type === 'check_in');
-  const checkOutLocation = attendance?.locations?.find((location) => location.type === 'check_out');
-  const checkInLocation2 = attendance?.locations?.find((location) => location.type === 'check_in_2');
-  const checkOutLocation2 = attendance?.locations?.find((location) => location.type === 'check_out_2');
 
   const workedMinutes = useMemo(() => {
     if (!attendance?.check_in_at) return 0;
@@ -63,56 +60,70 @@ export default function AttendancePanel({ compact = false, onChanged }) {
     return firstSegment + secondSegment;
   }, [attendance]);
 
-  const submit = async (kind, currentPosition) => {
-    if (!currentPosition) {
-      toast.warning('Location is required. Allow location access and try again.');
-      return;
-    }
+  const openNetworkAlert = (kind, payload = null) => {
+    const actionLabel = kind === 'out' ? 'Check-out' : 'Check-in';
+    setNetworkAlert({
+      title: `${actionLabel} blocked by network`,
+      message:
+        payload?.message ||
+        `${actionLabel} is only available from a registered company network. Your current connection does not match any authorized company IP.`,
+      ip: payload?.data?.client_ip || data?.client_ip || 'Unknown',
+    });
+  };
 
+  const recheckNetwork = async () => {
+    const response = await refresh({ silent: true });
+    await refreshReference(true);
+    setNetworkAlert(null);
+
+    if (response?.data?.attendance_allowed ?? response?.data?.ip_authorized) {
+      if (response?.data?.field_work_ip_exemption) {
+        toast.success('Approved department field work authorizes attendance outside the office network.');
+        return;
+      }
+      toast.success('Network verified. You can check in now.');
+    } else {
+      toast.warning('Still connected to an unauthorized network. Join your office Wi-Fi and try again.');
+    }
+  };
+
+  const submit = async (kind) => {
     setSubmitting(kind);
     try {
       const response = await api.post(`/attendance/check-${kind}`, {
-        latitude: currentPosition.latitude,
-        longitude: currentPosition.longitude,
-        accuracy: currentPosition.accuracy ?? undefined,
         notes: notes || undefined,
-        address: data?.office?.name || undefined,
       });
       toast.success(response.message || `Checked ${kind === 'in' ? 'in' : 'out'} successfully.`);
       setNotes('');
       setShowNotes(false);
       await refresh({ silent: true });
+      await refreshReference(true);
       await refreshUser?.();
       onChanged?.();
     } catch (requestError) {
-      toast.error(getErrorMessage(requestError));
+      const payload = requestError?.response?.data;
+      const blockedByNetwork =
+        requestError?.response?.status === 403 &&
+        (payload?.data?.ip_authorized === false || /authorized company network/i.test(payload?.message || ''));
+
+      if (blockedByNetwork) {
+        openNetworkAlert(kind, payload);
+        await refresh({ silent: true });
+      } else {
+        toast.error(getErrorMessage(requestError));
+      }
     } finally {
       setSubmitting(null);
     }
   };
 
   const triggerAction = (kind) => {
-    if (!ipAuthorized) {
-      toast.error('Your current network is not authorized for attendance.');
+    if (!attendanceAllowed) {
+      openNetworkAlert(kind);
       return;
     }
-    if (position) {
-      submit(kind, position);
-      return;
-    }
-    pendingAction.current = kind;
-    toast.info('Requesting your GPS location…', { title: 'Location needed' });
-    request();
+    submit(kind);
   };
-
-  useEffect(() => {
-    if (position && pendingAction.current && !submitting) {
-      const kind = pendingAction.current;
-      pendingAction.current = null;
-      submit(kind, position);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position]);
 
   if (loading && !data) {
     return (
@@ -136,12 +147,6 @@ export default function AttendancePanel({ compact = false, onChanged }) {
     );
   }
 
-  const mapLocation =
-    checkOutLocation2 ||
-    checkInLocation2 ||
-    checkOutLocation ||
-    checkInLocation ||
-    (position ? { latitude: position.latitude, longitude: position.longitude } : null);
   const hasCheckedIn = Boolean(attendance?.check_in_at);
   const hasCheckedOut = Boolean(attendance?.check_out_at);
   const hasCheckedIn2 = Boolean(attendance?.check_in_at_2);
@@ -163,11 +168,11 @@ export default function AttendancePanel({ compact = false, onChanged }) {
           </h2>
           <p>
             {user?.office?.name ? `${user.office.name}` : 'Your assigned office'}
-            {data?.work_start_time && (
-              <>
-                {' '}
-                · {formatTime(data.work_start_time)} – {formatTime(data.work_end_time)}
-              </>
+            {data?.morning_start_time && data?.morning_end_time && (
+              <> · AM {formatTime(data.morning_start_time)} – {formatTime(data.morning_end_time)}</>
+            )}
+            {data?.afternoon_start_time && data?.afternoon_end_time && (
+              <> · PM {formatTime(data.afternoon_start_time)} – {formatTime(data.afternoon_end_time)}</>
             )}
           </p>
         </div>
@@ -186,22 +191,32 @@ export default function AttendancePanel({ compact = false, onChanged }) {
         )}
         <button
           type="button"
-          className={`network-inline ${ipAuthorized ? 'is-authorized' : 'is-restricted'}`.trim()}
+          className={`network-inline ${attendanceAllowed ? 'is-authorized' : 'is-restricted'}`.trim()}
           onClick={() => refresh()}
-          title="Re-check this device's network"
+          title={fieldWorkIpExemption ? 'Approved department field work allows attendance outside the office network' : "Re-check this device's network"}
         >
           <span />
-          {ipAuthorized ? 'Network verified' : 'Unauthorized network'}
+          {ipAuthorized ? 'Network verified' : fieldWorkIpExemption ? 'Field work access' : 'Unauthorized network'}
           <Icon name="refresh" size={12} />
         </button>
       </div>
 
-      {!ipAuthorized && (
+      {!attendanceAllowed && (
         <div className="inline-alert inline-alert--warning">
           <Icon name="shield" size={17} />
           <span>
             Attendance is restricted to company networks. Connect to an authorized office network to check in or out.
             <small>Detected IP: {data?.client_ip || 'unknown'}</small>
+          </span>
+        </div>
+      )}
+
+      {fieldWorkIpExemption && (
+        <div className="inline-alert inline-alert--success">
+          <Icon name="briefcase" size={17} />
+          <span>
+            Confirmed field work{data?.field_work_assignment?.title ? ` “${data.field_work_assignment.title}”` : ''} allows check-in and check-out outside the office network today.
+            <small>Your IP ({data?.client_ip || 'unknown'}) is still recorded with attendance.</small>
           </span>
         </div>
       )}
@@ -257,9 +272,9 @@ export default function AttendancePanel({ compact = false, onChanged }) {
       <div className="attendance-panel__actions">
         <button
           type="button"
-          className="btn btn--primary btn--lg attendance-action"
+          className={`btn btn--primary btn--lg attendance-action ${!attendanceAllowed ? 'is-network-blocked' : ''}`.trim()}
           onClick={() => triggerAction('in')}
-          disabled={!canCheckIn || !ipAuthorized || submitting !== null}
+          disabled={!canCheckIn || submitting !== null}
         >
           {submitting === 'in' ? <ButtonSpinner size="sm" /> : <Icon name="check-circle" size={18} />}
           {!hasCheckedIn
@@ -272,9 +287,9 @@ export default function AttendancePanel({ compact = false, onChanged }) {
         </button>
         <button
           type="button"
-          className="btn btn--outline btn--lg attendance-action"
+          className={`btn btn--outline btn--lg attendance-action ${!attendanceAllowed ? 'is-network-blocked' : ''}`.trim()}
           onClick={() => triggerAction('out')}
-          disabled={!canCheckOut || !ipAuthorized || submitting !== null}
+          disabled={!canCheckOut || submitting !== null}
         >
           {submitting === 'out' ? <ButtonSpinner size="sm" /> : <Icon name="power" size={18} />}
           {!hasCheckedOut
@@ -290,29 +305,8 @@ export default function AttendancePanel({ compact = false, onChanged }) {
             <Icon name="edit" size={15} />
             {notes ? 'Edit note' : 'Add note'}
           </button>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowMap((current) => !current)}>
-            <Icon name="map" size={15} />
-            {showMap ? 'Hide map' : 'View map'}
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={request}
-            disabled={locating}
-            title={position ? 'Refresh GPS position' : 'Capture GPS position'}
-          >
-            <Icon name="crosshair" size={15} className={locating ? 'spin' : ''} />
-            {position ? 'GPS ready' : 'Get GPS'}
-          </button>
         </div>
       </div>
-
-      {locationError && (
-        <div className="inline-alert inline-alert--warning">
-          <Icon name="alert-triangle" size={16} />
-          <span>{locationError}</span>
-        </div>
-      )}
 
       {showNotes && (
         <TextArea
@@ -324,23 +318,45 @@ export default function AttendancePanel({ compact = false, onChanged }) {
         />
       )}
 
-      {showMap && (
-        <MiniMap
-          latitude={mapLocation?.latitude}
-          longitude={mapLocation?.longitude}
-          label={mapLocation ? 'Attendance location' : 'Current GPS position'}
-          height={compact ? 160 : 210}
-          className="attendance-panel__map"
-        />
-      )}
-
       {hasCheckedOut2 && (
         <p className="attendance-panel__done">
           <Icon name="check-circle" size={15} />
           Attendance completed for today. Total recorded time: {minutesToHours(workedMinutes)}.
-          {checkOutLocation?.address ? ` · ${checkOutLocation.address}` : ''}
         </p>
       )}
+
+      <Modal
+        open={Boolean(networkAlert)}
+        onClose={() => setNetworkAlert(null)}
+        title={networkAlert?.title || 'Network not authorized'}
+        icon="shield"
+        size="sm"
+        className="network-alert"
+        footer={
+          <>
+            <button type="button" className="btn btn--outline" onClick={recheckNetwork}>
+              <Icon name="refresh" size={15} />
+              Recheck network
+            </button>
+            <button type="button" className="btn btn--primary" onClick={() => setNetworkAlert(null)}>
+              Got it
+            </button>
+          </>
+        }
+      >
+        <div className="inline-alert inline-alert--danger">
+          <Icon name="alert-triangle" size={17} />
+          <span>
+            {networkAlert?.message}
+            <small>Detected IP: {networkAlert?.ip}</small>
+          </span>
+        </div>
+        <p className="network-alert__hint">
+          Attendance is protected by company-IP restrictions. Connect to your office Wi-Fi, then recheck the
+          network. If you are already on the office network, ask an administrator to add this IP address to
+          the allowed list.
+        </p>
+      </Modal>
     </div>
   );
 }

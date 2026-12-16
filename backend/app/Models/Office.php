@@ -13,15 +13,14 @@ class Office extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'department_id', 'name', 'code', 'address', 'city', 'latitude', 'longitude',
-        'phone', 'email', 'work_start_time', 'work_end_time', 'is_active',
+        'department_id', 'name', 'code', 'address', 'city',
+        'phone', 'email', 'work_start_time', 'work_end_time',
+        'morning_start_time', 'morning_end_time', 'afternoon_start_time', 'afternoon_end_time', 'is_active',
     ];
 
     protected function casts(): array
     {
         return [
-            'latitude' => 'float',
-            'longitude' => 'float',
             'is_active' => 'boolean',
         ];
     }

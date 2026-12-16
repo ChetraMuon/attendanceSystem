@@ -53,7 +53,7 @@ class RoleSeeder extends Seeder
                 'description' => 'Checks in and out, and submits permission and field work requests.',
                 'permissions' => [
                     'view_dashboard', 'view_attendance', 'view_permission_requests',
-                    'submit_permission_requests', 'view_field_work', 'submit_field_work',
+                    'submit_permission_requests', 'view_field_work',
                 ],
             ],
         ];

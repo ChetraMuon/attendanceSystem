@@ -18,10 +18,14 @@ class UserResource extends JsonResource
             'employee_code' => $this->employee_code,
             'job_title' => $this->job_title,
             'phone' => $this->phone,
-            'avatar_url' => $this->avatar_path ? asset('storage/'.$this->avatar_path) : null,
+            'avatar_url' => $this->avatarUrl(),
             'is_active' => (bool) $this->is_active,
             'department_id' => $this->department_id,
             'office_id' => $this->office_id,
+            'staff_position_id' => $this->staff_position_id,
+            'staff_position' => $this->whenLoaded('staffPosition', fn () => $this->staffPosition
+                ? $this->staffPosition->only(['id', 'title'])
+                : null),
             'last_login_at' => $this->last_login_at,
             'created_at' => $this->created_at,
             'deleted_at' => $this->deleted_at,

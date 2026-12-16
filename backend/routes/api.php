@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\AssignmentTitleController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\CompanyIpController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\ReferenceDataController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StaffPositionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json([
@@ -36,8 +39,15 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/change-password', [AuthController::class, 'changePassword']);
     Route::put('/profile', [AuthController::class, 'updateProfile']);
+    Route::post('/profile/avatar', [AvatarController::class, 'store']);
+    Route::delete('/profile/avatar', [AvatarController::class, 'destroy']);
+    Route::get('/users/{user}/avatar', [AvatarController::class, 'show']);
 
     Route::get('/reference-data', [ReferenceDataController::class, 'index']);
+    Route::get('/assignment-titles', [AssignmentTitleController::class, 'index']);
+    Route::post('/assignment-titles', [AssignmentTitleController::class, 'store']);
+    Route::delete('/assignment-titles/{assignmentTitle}', [AssignmentTitleController::class, 'destroy']);
+    Route::post('/staff-positions', [StaffPositionController::class, 'store'])->middleware('permission:manage_staff');
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('permission:view_dashboard');
 
     // Notifications
@@ -128,6 +138,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/field-work/{fieldWork}/photos/{photo}', [FieldWorkController::class, 'photo'])->middleware('permission:view_field_work');
     Route::put('/field-work/{fieldWork}/approve', [FieldWorkController::class, 'approve'])->middleware('permission:approve_field_work');
     Route::put('/field-work/{fieldWork}/reject', [FieldWorkController::class, 'reject'])->middleware('permission:approve_field_work');
+    Route::put('/field-work/{fieldWork}/confirm', [FieldWorkController::class, 'confirm']);
 
     // Company IP addresses
     Route::middleware('permission:manage_company_ips')->group(function () {

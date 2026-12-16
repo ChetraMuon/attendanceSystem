@@ -28,8 +28,6 @@ return new class extends Migration
             $table->string('code', 40)->unique();
             $table->text('address')->nullable();
             $table->string('city')->nullable();
-            $table->decimal('latitude', 10, 7)->nullable();
-            $table->decimal('longitude', 10, 7)->nullable();
             $table->string('phone', 30)->nullable();
             $table->string('email')->nullable();
             $table->time('work_start_time')->default('08:00:00');

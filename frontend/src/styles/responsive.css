@@ -122,6 +122,10 @@
     min-width: 0;
   }
 
+  .report-filter-date-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .filters-bar .search-input {
     flex: 1 1 100%;
     max-width: none;
@@ -212,6 +216,22 @@
 }
 
 @media (max-width: 760px) {
+  .staff-create-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-create-grid__span {
+    grid-column: 1;
+  }
+
+  .staff-create-actions {
+    position: static;
+    flex-direction: column-reverse;
+  }
+
+  .staff-create-actions > .btn {
+    width: 100%;
+  }
   .page {
     gap: 16px;
   }
@@ -268,6 +288,24 @@
   .filters-bar .field,
   .filters-bar .search-input {
     flex: 1 1 100%;
+  }
+
+  .report-filter-content {
+    padding: 14px;
+  }
+
+  .report-filter-date-row,
+  .report-filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-filter-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .report-filter-actions .btn {
+    width: 100%;
   }
 
   .filters-bar__button {

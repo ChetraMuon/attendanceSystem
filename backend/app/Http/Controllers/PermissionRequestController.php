@@ -28,9 +28,9 @@ class PermissionRequestController extends Controller
 
         $query = PermissionRequest::query()
             ->with([
-                'user:id,name,employee_code,email,office_id,department_id',
+                'user:id,name,employee_code,email,avatar_path,office_id,department_id',
                 'user.roles.permissions', 'user.directPermissions',
-                'reviewer:id,name', 'reviewer.roles.permissions', 'reviewer.directPermissions',
+                'reviewer:id,name,avatar_path', 'reviewer.roles.permissions', 'reviewer.directPermissions',
                 'department:id,name,code', 'office:id,name,code',
                 'photos', 'approvals.approver',
             ])
@@ -90,10 +90,6 @@ class PermissionRequestController extends Controller
                     'reason' => $data['reason'],
                     'description' => $data['description'] ?? null,
                     'status' => PermissionRequest::STATUS_PENDING,
-                    'latitude' => $data['latitude'],
-                    'longitude' => $data['longitude'],
-                    'accuracy' => $data['accuracy'] ?? null,
-                    'location_address' => $data['location_address'] ?? null,
                     'submitted_at' => now(),
                 ]);
 

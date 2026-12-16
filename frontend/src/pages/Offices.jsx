@@ -16,11 +16,10 @@ import EmptyState from '../components/EmptyState';
 import Modal from '../components/Modal';
 import Spinner from '../components/Spinner';
 import ConfirmDialog from '../components/ConfirmDialog';
-import MiniMap from '../components/MiniMap';
 import { ErrorBlock } from '../components/DataState';
 import { TableSkeleton } from '../components/Spinner';
 import { Field, SelectInput, TextInput, Toggle } from '../components/FormField';
-import { formatTime, formatTimeRange } from '../utils/format';
+import { formatTimeRange } from '../utils/format';
 
 const EMPTY = {
   department_id: '',
@@ -28,12 +27,12 @@ const EMPTY = {
   code: '',
   address: '',
   city: '',
-  latitude: '',
-  longitude: '',
   phone: '',
   email: '',
-  work_start_time: '08:00',
-  work_end_time: '17:00',
+  morning_start_time: '08:00',
+  morning_end_time: '12:00',
+  afternoon_start_time: '13:00',
+  afternoon_end_time: '17:00',
   is_active: true,
 };
 
@@ -47,11 +46,19 @@ function OfficeForm({ open, onClose, office, onSaved }) {
 
   useEffect(() => {
     if (!open) return;
-    setForm(
-      office
-        ? { ...EMPTY, ...office, department_id: office.department_id || office.department?.id || '' }
-        : { ...EMPTY, department_id: user?.department_id || '' }
-    );
+    if (office) {
+      setForm({
+        ...EMPTY,
+        ...office,
+        department_id: office.department_id || office.department?.id || '',
+        morning_start_time: office.morning_start_time || office.work_start_time || EMPTY.morning_start_time,
+        morning_end_time: office.morning_end_time || EMPTY.morning_end_time,
+        afternoon_start_time: office.afternoon_start_time || EMPTY.afternoon_start_time,
+        afternoon_end_time: office.afternoon_end_time || office.work_end_time || EMPTY.afternoon_end_time,
+      });
+    } else {
+      setForm({ ...EMPTY, department_id: user?.department_id || '' });
+    }
     setErrors({});
   }, [open, office, user?.department_id]);
 
@@ -71,12 +78,12 @@ function OfficeForm({ open, onClose, office, onSaved }) {
       code: form.code.trim(),
       address: form.address?.trim() || null,
       city: form.city?.trim() || null,
-      latitude: form.latitude === '' ? null : Number(form.latitude),
-      longitude: form.longitude === '' ? null : Number(form.longitude),
       phone: form.phone?.trim() || null,
       email: form.email?.trim() || null,
-      work_start_time: form.work_start_time || null,
-      work_end_time: form.work_end_time || null,
+      morning_start_time: form.morning_start_time || null,
+      morning_end_time: form.morning_end_time || null,
+      afternoon_start_time: form.afternoon_start_time || null,
+      afternoon_end_time: form.afternoon_end_time || null,
       is_active: Boolean(form.is_active),
     };
 
@@ -94,8 +101,6 @@ function OfficeForm({ open, onClose, office, onSaved }) {
       setSaving(false);
     }
   };
-
-  const hasCoordinates = form.latitude !== '' && form.longitude !== '';
 
   return (
     <Modal
@@ -152,17 +157,38 @@ function OfficeForm({ open, onClose, office, onSaved }) {
         <Field label="Address" error={errors.address} span>
           <TextInput value={form.address} onChange={set('address')} placeholder="Street, building, barangay" maxLength={500} />
         </Field>
-        <Field label="Work start" error={errors.work_start_time} hint="Used for late computation.">
-          <input type="time" className="input" value={form.work_start_time || ''} onChange={set('work_start_time')} />
+        <Field label="Morning start" required error={errors.morning_start_time} hint="First session start; used for late computation.">
+          <input type="time" className="input" value={form.morning_start_time || ''} onChange={set('morning_start_time')} required />
         </Field>
-        <Field label="Work end" error={errors.work_end_time}>
-          <input type="time" className="input" value={form.work_end_time || ''} onChange={set('work_end_time')} />
+        <Field label="Morning end" required error={errors.morning_end_time}>
+          <input
+            type="time"
+            className="input"
+            value={form.morning_end_time || ''}
+            min={form.morning_start_time || undefined}
+            onChange={set('morning_end_time')}
+            required
+          />
         </Field>
-        <Field label="Latitude" error={errors.latitude}>
-          <TextInput type="number" step="0.000001" min="-90" max="90" value={form.latitude} onChange={set('latitude')} placeholder="14.554729" />
+        <Field label="Afternoon start" required error={errors.afternoon_start_time}>
+          <input
+            type="time"
+            className="input"
+            value={form.afternoon_start_time || ''}
+            min={form.morning_end_time || undefined}
+            onChange={set('afternoon_start_time')}
+            required
+          />
         </Field>
-        <Field label="Longitude" error={errors.longitude}>
-          <TextInput type="number" step="0.000001" min="-180" max="180" value={form.longitude} onChange={set('longitude')} placeholder="121.024445" />
+        <Field label="Afternoon end" required error={errors.afternoon_end_time} hint="Second session end.">
+          <input
+            type="time"
+            className="input"
+            value={form.afternoon_end_time || ''}
+            min={form.afternoon_start_time || undefined}
+            onChange={set('afternoon_end_time')}
+            required
+          />
         </Field>
         <Field label="Status" span>
           <Toggle
@@ -172,17 +198,6 @@ function OfficeForm({ open, onClose, office, onSaved }) {
             description="Inactive offices cannot accept new staff assignments or attendance."
           />
         </Field>
-
-        {hasCoordinates && (
-          <div className="field field--span">
-            <MiniMap
-              latitude={form.latitude}
-              longitude={form.longitude}
-              label={form.name || 'Office location'}
-              height={190}
-            />
-          </div>
-        )}
       </form>
     </Modal>
   );
@@ -251,7 +266,7 @@ export default function Offices() {
         }
       />
 
-      <SectionCard title="Office directory" subtitle="Locations, schedules and workforce distribution" icon="briefcase" flush>
+      <SectionCard title="Office directory" subtitle="Office schedules and workforce distribution" icon="briefcase" flush>
         <div className="filters-bar filters-bar--wrap">
           <SearchInput value={search} onChange={setSearch} placeholder="Search office name, code or city…" />
           {user?.level === 'admin' && (
@@ -301,7 +316,7 @@ export default function Offices() {
                     <th>Office</th>
                     <th>Department</th>
                     <th>Location</th>
-                    <th>Working hours</th>
+                    <th>Work schedule</th>
                     <th>Staff</th>
                     <th>Status</th>
                     <th aria-label="Actions" />
@@ -325,18 +340,24 @@ export default function Offices() {
                       <td>
                         <strong className="cell-primary">{office.city || '—'}</strong>
                         <small className="cell-sub">
-                          {office.latitude && office.longitude
-                            ? `${Number(office.latitude).toFixed(3)}, ${Number(office.longitude).toFixed(3)}`
-                            : office.address || 'No GPS pin'}
+                          {office.address || 'No address'}
                         </small>
                       </td>
                       <td>
-                        <span className="time-range">
-                          <Icon name="clock" size={14} />
-                          {office.work_start_time && office.work_end_time
-                            ? formatTimeRange(office.work_start_time, office.work_end_time)
-                            : 'Not configured'}
-                        </span>
+                        {office.morning_start_time || office.afternoon_start_time ? (
+                          <div className="schedule-lines">
+                            <span className="schedule-line">
+                              <span className="schedule-line__label">AM</span>
+                              {formatTimeRange(office.morning_start_time, office.morning_end_time)}
+                            </span>
+                            <span className="schedule-line">
+                              <span className="schedule-line__label">PM</span>
+                              {formatTimeRange(office.afternoon_start_time, office.afternoon_end_time)}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="cell-muted">Not configured</span>
+                        )}
                       </td>
                       <td>
                         <span className="metric-pill">{office.staff_count ?? 0}</span>

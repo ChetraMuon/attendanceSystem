@@ -27,6 +27,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureAccountIsActive::class,
             'permission' => EnsurePermission::class,
         ]);
+        $middleware->redirectGuestsTo(fn (Request $request) =>
+            $request->is('api/*') || $request->expectsJson()
+                ? null
+                : '/#/login'
+        );
 
         // The edge Nginx proxy is the only ingress. It overwrites forwarding
         // headers with the real socket address before reaching PHP-FPM.

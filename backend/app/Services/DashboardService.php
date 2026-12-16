@@ -111,6 +111,7 @@ class DashboardService
                 'user_id' => $staff->id,
                 'name' => $staff->name,
                 'employee_code' => $staff->employee_code,
+                'avatar_url' => $staff->avatarUrl(),
                 'office' => $staff->office?->name,
                 'department' => $staff->department?->name,
                 'status' => $record?->status ?? ($record?->check_in_at ? 'present' : 'absent'),
@@ -121,13 +122,13 @@ class DashboardService
         })->values();
 
         $recentAttendance = $this->attendanceQuery($user)
-            ->with(['user:id,name,employee_code,level,office_id,department_id', 'user.roles.permissions', 'user.directPermissions', 'office:id,name', 'locations'])
+            ->with(['user:id,name,employee_code,avatar_path,level,office_id,department_id', 'user.roles.permissions', 'user.directPermissions', 'office:id,name'])
             ->orderByDesc('check_in_at')
             ->limit(6)
             ->get();
 
         $recentRequests = $this->permissionRequestQuery($user)
-            ->with(['user:id,name,office_id,department_id', 'user.roles.permissions', 'user.directPermissions', 'photos'])
+            ->with(['user:id,name,avatar_path,office_id,department_id', 'user.roles.permissions', 'user.directPermissions', 'photos'])
             ->where('status', 'pending')
             ->latest()
             ->limit(5)
@@ -146,11 +147,11 @@ class DashboardService
                 'daily' => $this->dailyChart($user, $totalStaff),
                 'monthly' => $this->monthlyChart($user),
                 'status_distribution' => [
-                    ['key' => 'present', 'label' => 'Present', 'value' => max(0, $present - $lateCount), 'color' => '#2563eb'],
+                    ['key' => 'present', 'label' => 'Present', 'value' => max(0, $present - $lateCount), 'color' => '#0c8442'],
                     ['key' => 'late', 'label' => 'Late', 'value' => $lateCount, 'color' => '#f59e0b'],
                     ['key' => 'absent', 'label' => 'Absent', 'value' => $absent, 'color' => '#e11d48'],
                     ['key' => 'leave', 'label' => 'On leave', 'value' => $onLeave, 'color' => '#8b5cf6'],
-                    ['key' => 'field', 'label' => 'Field work', 'value' => $fieldWork, 'color' => '#06b6d4'],
+                    ['key' => 'field', 'label' => 'Field work', 'value' => $fieldWork, 'color' => '#01a4df'],
                 ],
                 'departments' => $this->departmentComparison($user, $today),
                 'offices' => $this->officeComparison($user, $today),
@@ -164,7 +165,7 @@ class DashboardService
     private function staffDashboard(User $user): array
     {
         $today = now()->toDateString();
-        $todayAttendance = Attendance::with('locations')
+        $todayAttendance = Attendance::query()
             ->where('user_id', $user->id)
             ->where('attendance_date', $today)
             ->first();
@@ -196,13 +197,13 @@ class DashboardService
             ['key' => 'pending', 'label' => 'Pending Requests', 'value' => $pendingPermissions + $pendingFieldWork, 'icon' => 'inbox', 'tone' => 'rose'],
         ];
 
-        $recentAttendance = Attendance::with('locations')
+        $recentAttendance = Attendance::query()
             ->where('user_id', $user->id)
             ->orderByDesc('attendance_date')
             ->limit(7)
             ->get();
 
-        $recentRequests = PermissionRequest::with(['user:id,name,office_id,department_id', 'user.roles.permissions', 'photos'])
+        $recentRequests = PermissionRequest::with(['user:id,name,avatar_path,office_id,department_id', 'user.roles.permissions', 'photos'])
             ->where('user_id', $user->id)
             ->latest()
             ->limit(5)

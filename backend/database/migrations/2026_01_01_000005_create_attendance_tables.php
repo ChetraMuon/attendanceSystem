@@ -47,24 +47,10 @@ return new class extends Migration
             $table->index(['user_id', 'attendance_date', 'check_in_at']);
         });
 
-        Schema::create('attendance_locations', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('attendance_id')->constrained()->cascadeOnDelete();
-            $table->string('type', 20);
-            $table->string('ip_address', 45)->nullable();
-            $table->decimal('latitude', 10, 7)->nullable();
-            $table->decimal('longitude', 10, 7)->nullable();
-            $table->decimal('accuracy', 10, 2)->nullable();
-            $table->string('address')->nullable();
-            $table->timestamps();
-
-            $table->unique(['attendance_id', 'type']);
-        });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('attendance_locations');
         Schema::dropIfExists('attendances');
         Schema::dropIfExists('company_ip_addresses');
     }

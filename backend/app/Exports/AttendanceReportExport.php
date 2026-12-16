@@ -72,7 +72,7 @@ class AttendanceReportExport implements FromArray, ShouldAutoSize, WithHeadings
         foreach ($this->report['by_staff'] as $staff) {
             $rows[] = [
                 $staff['name'],
-                $staff['employee_code'].' | '.$staff['department'].' | '.$staff['office'],
+                $staff['employee_code'].' | '.$staff['position'].' | '.$staff['department'].' | '.$staff['office'],
                 $staff['present'],
                 $staff['late'],
                 $staff['absent'],

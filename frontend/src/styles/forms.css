@@ -680,41 +680,59 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   background: var(--brand);
   border-color: var(--brand);
   color: #fff;
-  box-shadow: 0 5px 12px -6px rgba(29, 78, 216, 0.6);
-}
-
-.preset-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 16px;
-}
-
-.preset-chip {
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-1);
-  color: var(--text-muted);
-  font-size: 11.5px;
-  font-weight: 600;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.preset-chip:hover {
-  border-color: var(--line-strong);
-  color: var(--text);
-}
-
-.preset-chip.is-active {
-  background: var(--brand-soft);
-  border-color: var(--brand-line);
-  color: var(--brand);
+  box-shadow: 0 5px 12px -6px rgba(12, 132, 66, 0.5);
 }
 
 .filter-card .section-card__body {
-  padding-bottom: 18px;
+  padding: 0;
+}
+
+.report-filter-content {
+  padding: 20px;
+}
+
+.report-filter-date-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(155px, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+
+.report-filter-content .field__label {
+  margin-bottom: 7px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.report-filter-content .input {
+  height: 38px;
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.report-filter-divider {
+  margin: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.report-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+
+.report-filter-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.report-filter-hint {
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 /* --------------------------------------------------------------------------
@@ -798,8 +816,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   margin: 0;
   padding: 14px;
   border-radius: var(--radius-sm);
-  background: #0b1a33;
-  color: #cfe1ff;
+  background: #062b1c;
+  color: #d7f5e4;
   font-size: 11px;
   line-height: 1.6;
   white-space: pre-wrap;

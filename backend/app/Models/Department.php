@@ -39,6 +39,11 @@ class Department extends Model
         return $this->hasMany(Role::class);
     }
 
+    public function staffPositions(): HasMany
+    {
+        return $this->hasMany(StaffPosition::class);
+    }
+
     public function companyIpAddresses(): HasMany
     {
         return $this->hasMany(CompanyIpAddress::class);

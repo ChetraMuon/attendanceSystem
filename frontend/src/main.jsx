@@ -1,7 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import 'framework7/css/bundle';
-import 'leaflet/dist/leaflet.css';
 import './styles/app.css';
 import './styles/layout.css';
 import './styles/forms.css';

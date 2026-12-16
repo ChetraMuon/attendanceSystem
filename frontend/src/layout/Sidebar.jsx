@@ -109,7 +109,7 @@ export default function Sidebar({ path, open, onClose }) {
 
         <div className="sidebar__footer">
           <div className="sidebar__user">
-            <Avatar name={user?.name} size="md" />
+            <Avatar name={user?.name} src={user?.avatar_url} size="md" />
             <div className="sidebar__user-copy">
               <strong>{user?.name}</strong>
               <span>{user?.roles?.[0]?.name || LEVEL_LABELS[user?.level] || 'Member'}</span>

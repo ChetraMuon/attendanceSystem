@@ -6,7 +6,7 @@ use App\Http\Requests\AttendanceCheckInRequest;
 use App\Http\Requests\AttendanceCheckOutRequest;
 use App\Http\Resources\AttendanceResource;
 use App\Models\Attendance;
-use App\Models\AttendanceLocation;
+use App\Models\FieldWorkRequest;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\IpAuthorizationService;
@@ -25,13 +25,15 @@ class AttendanceController extends Controller
     {
         $user = $request->user();
         $today = now()->toDateString();
-        $attendance = Attendance::with(['locations', 'office'])
+        $attendance = Attendance::with(['office'])
             ->where('user_id', $user->id)
             ->where('attendance_date', $today)
             ->first();
 
         $clientIp = (string) $request->ip();
         $rule = $this->ipService->matchedRule($user, $clientIp);
+        $fieldWorkAssignment = $this->departmentFieldWorkForToday($user, $today);
+        $fieldWorkIpExemption = ! $rule && $fieldWorkAssignment !== null;
         $hasCheckedIn = (bool) $attendance?->check_in_at;
         $hasCheckedOut = (bool) $attendance?->check_out_at;
         $hasCheckedIn2 = (bool) $attendance?->check_in_at_2;
@@ -44,10 +46,20 @@ class AttendanceController extends Controller
             'client_ip' => $clientIp,
             'ip_authorized' => $rule !== null,
             'ip_rule' => $rule?->label,
+            'attendance_allowed' => $rule !== null || $fieldWorkAssignment !== null,
+            'field_work_ip_exemption' => $fieldWorkIpExemption,
+            'field_work_assignment' => $fieldWorkAssignment ? [
+                'id' => $fieldWorkAssignment->id,
+                'title' => $fieldWorkAssignment->title,
+            ] : null,
             'can_check_in' => ! $hasCheckedIn || ($hasCheckedOut && ! $hasCheckedIn2),
             'can_check_out' => ($hasCheckedIn && ! $hasCheckedOut) || ($hasCheckedIn2 && ! $hasCheckedOut2),
             'work_start_time' => $user->office?->work_start_time,
             'work_end_time' => $user->office?->work_end_time,
+            'morning_start_time' => $user->office?->morning_start_time,
+            'morning_end_time' => $user->office?->morning_end_time,
+            'afternoon_start_time' => $user->office?->afternoon_start_time,
+            'afternoon_end_time' => $user->office?->afternoon_end_time,
             'grace_minutes' => (int) config('attendance.grace_minutes', 10),
         ]);
     }
@@ -56,8 +68,8 @@ class AttendanceController extends Controller
     {
         $user = $request->user();
 
-        if (! $user->isStaff()) {
-            return $this->error('Attendance check-in is available to staff accounts only.', 403);
+        if (! $user->isStaff() && ! $user->isOfficeLevel()) {
+            return $this->error('Attendance check-in is available to staff and office manager accounts only.', 403);
         }
 
         if (! $user->office_id || ! $user->office()->where('is_active', true)->exists()) {
@@ -72,20 +84,22 @@ class AttendanceController extends Controller
         } elseif ($existing->check_out_at && ! $existing->check_in_at_2) {
             $checkInNumber = 2;
         } else {
-            return $this->error('You have completed both check-in sessions for today.', 409, null, new AttendanceResource($existing->load('locations')));
+            return $this->error('You have completed both check-in sessions for today.', 409, null, new AttendanceResource($existing->load('office')));
         }
 
         $clientIp = (string) $request->ip();
         $rule = $this->ipService->matchedRule($user, $clientIp);
+        $fieldWorkAssignment = $this->departmentFieldWorkForToday($user, $today);
+        $fieldWorkIpExemption = ! $rule && $fieldWorkAssignment !== null;
 
-        if (! $rule) {
+        if (! $rule && ! $fieldWorkAssignment) {
             ActivityLogger::log('attendance.ip_rejected', 'Rejected check-in from unauthorized IP '.$clientIp, $user, [
                 'client_ip' => $clientIp,
                 'office_id' => $user->office_id,
             ]);
 
             return $this->error(
-                'Check-in rejected: your connection is not from an authorized company network. Connect to the office network or contact your administrator.',
+                'IP network mismatch: Check-in rejected because your connection does not match the IP address registered for your office. Connect to the office network or contact your administrator.',
                 403,
                 null,
                 ['client_ip' => $clientIp, 'ip_authorized' => false]
@@ -95,7 +109,10 @@ class AttendanceController extends Controller
         $user->loadMissing('office');
         $office = $user->office;
         $graceMinutes = (int) config('attendance.grace_minutes', 10);
-        $start = Carbon::parse($today.' '.($office?->work_start_time ?: '08:00:00'));
+        $sessionStart = $checkInNumber === 1
+            ? ($office?->morning_start_time ?: $office?->work_start_time ?: '08:00:00')
+            : ($office?->afternoon_start_time ?: '13:00:00');
+        $start = Carbon::parse($today.' '.$sessionStart);
         $allowedUntil = $start->copy()->addMinutes($graceMinutes);
         $now = now();
         $lateMinutes = $now->greaterThan($allowedUntil) ? (int) $allowedUntil->diffInMinutes($now) : 0;
@@ -114,26 +131,21 @@ class AttendanceController extends Controller
                         'late_minutes' => $lateMinutes,
                         'notes' => $request->input('notes'),
                     ]);
-                    $locationType = 'check_in';
                 } else {
                     $attendance = $existing;
-                    $attendance->update([
+                    $updates = [
                         'check_in_at_2' => $now,
                         'check_in_ip_2' => $clientIp,
                         'notes' => $request->input('notes') ?: $attendance->notes,
-                    ]);
-                    $locationType = 'check_in_2';
-                }
+                    ];
 
-                AttendanceLocation::create([
-                    'attendance_id' => $attendance->id,
-                    'type' => $locationType,
-                    'ip_address' => $clientIp,
-                    'latitude' => $request->input('latitude'),
-                    'longitude' => $request->input('longitude'),
-                    'accuracy' => $request->input('accuracy'),
-                    'address' => $request->input('address'),
-                ]);
+                    if ($lateMinutes > 0) {
+                        $updates['status'] = 'late';
+                        $updates['late_minutes'] = (int) ($attendance->late_minutes ?? 0) + $lateMinutes;
+                    }
+
+                    $attendance->update($updates);
+                }
 
                 return $attendance;
             });
@@ -147,14 +159,14 @@ class AttendanceController extends Controller
 
         ActivityLogger::log('attendance.check_in', $user->name.' checked in', $attendance, [
             'ip' => $clientIp,
-            'ip_rule' => $rule->label,
+            'ip_rule' => $rule?->label,
+            'field_work_ip_exemption' => $fieldWorkIpExemption,
+            'field_work_request_id' => $fieldWorkIpExemption ? $fieldWorkAssignment->id : null,
             'late_minutes' => $lateMinutes,
-            'latitude' => $request->input('latitude'),
-            'longitude' => $request->input('longitude'),
         ]);
 
         return $this->success(
-            new AttendanceResource($attendance->load(['locations', 'office'])),
+            new AttendanceResource($attendance->load(['office'])),
             $lateMinutes > 0
                 ? "Checked in successfully. You are {$lateMinutes} minute(s) late."
                 : 'Checked in successfully.',
@@ -167,8 +179,8 @@ class AttendanceController extends Controller
     {
         $user = $request->user();
 
-        if (! $user->isStaff()) {
-            return $this->error('Attendance check-out is available to staff accounts only.', 403);
+        if (! $user->isStaff() && ! $user->isOfficeLevel()) {
+            return $this->error('Attendance check-out is available to staff and office manager accounts only.', 403);
         }
 
         $today = now()->toDateString();
@@ -183,19 +195,21 @@ class AttendanceController extends Controller
         } elseif ($attendance->check_in_at_2 && ! $attendance->check_out_at_2) {
             $checkOutNumber = 2;
         } else {
-            return $this->error('You have completed both check-out sessions for today.', 409, null, new AttendanceResource($attendance->load('locations')));
+            return $this->error('You have completed both check-out sessions for today.', 409, null, new AttendanceResource($attendance->load('office')));
         }
 
         $clientIp = (string) $request->ip();
         $rule = $this->ipService->matchedRule($user, $clientIp);
+        $fieldWorkAssignment = $this->departmentFieldWorkForToday($user, $today);
+        $fieldWorkIpExemption = ! $rule && $fieldWorkAssignment !== null;
 
-        if (! $rule) {
+        if (! $rule && ! $fieldWorkAssignment) {
             ActivityLogger::log('attendance.ip_rejected', 'Rejected check-out from unauthorized IP '.$clientIp, $user, [
                 'client_ip' => $clientIp,
             ]);
 
             return $this->error(
-                'Check-out rejected: your connection is not from an authorized company network.',
+                'IP network mismatch: Check-out rejected because your connection does not match the IP address registered for your office.',
                 403,
                 null,
                 ['client_ip' => $clientIp, 'ip_authorized' => false]
@@ -217,7 +231,6 @@ class AttendanceController extends Controller
                     'worked_minutes' => $segmentMinutes,
                     'notes' => $request->input('notes') ?: $attendance->notes,
                 ]);
-                $locationType = 'check_out';
             } else {
                 $firstSegmentMinutes = $attendance->check_out_at
                     ? max(0, (int) $attendance->check_in_at->diffInMinutes($attendance->check_out_at))
@@ -229,29 +242,19 @@ class AttendanceController extends Controller
                     'worked_minutes' => $workedMinutes,
                     'notes' => $request->input('notes') ?: $attendance->notes,
                 ]);
-                $locationType = 'check_out_2';
             }
-
-            AttendanceLocation::updateOrCreate(
-                ['attendance_id' => $attendance->id, 'type' => $locationType],
-                [
-                    'ip_address' => $clientIp,
-                    'latitude' => $request->input('latitude'),
-                    'longitude' => $request->input('longitude'),
-                    'accuracy' => $request->input('accuracy'),
-                    'address' => $request->input('address'),
-                ]
-            );
         });
 
         ActivityLogger::log('attendance.check_out', $user->name.' checked out', $attendance, [
             'ip' => $clientIp,
+            'field_work_ip_exemption' => $fieldWorkIpExemption,
+            'field_work_request_id' => $fieldWorkIpExemption ? $fieldWorkAssignment->id : null,
             'session' => $checkOutNumber,
             'worked_minutes' => $attendance->fresh()->worked_minutes,
         ]);
 
         return $this->success(
-            new AttendanceResource($attendance->fresh()->load(['locations', 'office'])),
+            new AttendanceResource($attendance->fresh()->load(['office'])),
             'Checked out '.$checkOutNumber.' successfully. Total working time: '.round($attendance->fresh()->worked_minutes / 60, 2).' hour(s).'
         );
     }
@@ -262,7 +265,7 @@ class AttendanceController extends Controller
         $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
 
         $query = Attendance::query()
-            ->with(['user:id,name,employee_code,office_id,department_id', 'user.roles.permissions', 'user.directPermissions', 'office:id,name', 'locations'])
+            ->with(['user:id,name,employee_code,avatar_path,office_id,department_id', 'user.roles.permissions', 'user.directPermissions', 'office:id,name'])
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($request->filled('date_from'), fn ($q) => $q->whereDate('attendance_date', '>=', $request->date('date_from')->toDateString()))
             ->when($request->filled('date_to'), fn ($q) => $q->whereDate('attendance_date', '<=', $request->date('date_to')->toDateString()))
@@ -294,7 +297,7 @@ class AttendanceController extends Controller
         $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
 
         if ($actor->isStaff()) {
-            $attendance = Attendance::with(['locations', 'office'])
+            $attendance = Attendance::with(['office'])
                 ->where('user_id', $actor->id)
                 ->where('attendance_date', $date)
                 ->first();
@@ -324,7 +327,7 @@ class AttendanceController extends Controller
 
         $staff = $staffQuery->orderBy('name')->paginate($perPage);
 
-        $records = Attendance::with('locations')
+        $records = Attendance::query()
             ->whereIn('user_id', collect($staff->items())->pluck('id'))
             ->where('attendance_date', $date)
             ->get()
@@ -338,6 +341,7 @@ class AttendanceController extends Controller
                     'id' => $user->id,
                     'name' => $user->name,
                     'employee_code' => $user->employee_code,
+                    'avatar_url' => $user->avatarUrl(),
                     'office' => $user->office?->name,
                     'department' => $user->department?->name,
                 ],
@@ -383,5 +387,16 @@ class AttendanceController extends Controller
             'checked_out' => $records->whereNotNull('check_out_at')->count(),
             'absent' => $actor->isStaff() ? ($present ? 0 : 1) : max(0, $totalQuery->count() - $present),
         ];
+    }
+
+    private function departmentFieldWorkForToday(User $user, string $date): ?FieldWorkRequest
+    {
+        if (! $user->isStaff()) {
+            return null;
+        }
+
+        return FieldWorkRequest::query()
+            ->approvedDepartmentAssignmentForAttendance($user, $date)
+            ->first();
     }
 }

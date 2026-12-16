@@ -61,6 +61,13 @@ const PRESETS = [
   },
 ];
 
+function matchingPresetKey(range) {
+  return PRESETS.find((preset) => {
+    const presetRange = preset.range();
+    return presetRange.from === range.from && presetRange.to === range.to;
+  })?.key || '';
+}
+
 function RateCell({ value }) {
   const tone = value >= 90 ? 'green' : value >= 75 ? 'blue' : value >= 50 ? 'amber' : 'rose';
   return (
@@ -82,6 +89,7 @@ export default function Reports() {
   const [departmentId, setDepartmentId] = useState('');
   const [officeId, setOfficeId] = useState('');
   const [staffId, setStaffId] = useState('');
+  const [staffPositionId, setStaffPositionId] = useState('');
   const [status, setStatus] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const [exporting, setExporting] = useState(null);
@@ -92,6 +100,7 @@ export default function Reports() {
     department_id: departmentId || undefined,
     office_id: officeId || undefined,
     user_id: staffId || undefined,
+    staff_position_id: staffPositionId || undefined,
     status: status || undefined,
   });
 
@@ -106,23 +115,32 @@ export default function Reports() {
     [reference.offices, departmentId]
   );
 
+  const positionOptions = useMemo(
+    () => reference.staff_positions.filter((position) => (
+      !departmentId || String(position.department_id) === String(departmentId)
+    )),
+    [reference.staff_positions, departmentId]
+  );
+
   const staffOptions = useMemo(
     () =>
       reference.staff.filter(
         (member) =>
           (!departmentId || String(member.department_id) === String(departmentId)) &&
-          (!officeId || String(member.office_id) === String(officeId))
+          (!officeId || String(member.office_id) === String(officeId)) &&
+          (!staffPositionId || String(member.staff_position_id) === String(staffPositionId))
       ),
-    [reference.staff, departmentId, officeId]
+    [reference.staff, departmentId, officeId, staffPositionId]
   );
 
   useEffect(() => {
     setStaffId('');
-  }, [departmentId, officeId]);
+  }, [departmentId, officeId, staffPositionId]);
 
   const applyPreset = (preset) => {
     setRange(preset.range());
   };
+  const activePreset = matchingPresetKey(range);
 
   const exportReport = async (format) => {
     setExporting(format);
@@ -213,98 +231,105 @@ export default function Reports() {
       />
 
       <SectionCard title="Report filters" subtitle="Choose a period and narrow the workforce scope" icon="filter" className="filter-card">
-        <div className="preset-row">
-          {PRESETS.map((preset) => {
-            const active =
-              preset.key === 'month'
-                ? range.from === monthStartISO() && range.to === todayISO()
-                : preset.key === 'last-month'
-                  ? (() => {
-                      const value = lastMonthRange();
-                      return value.from === range.from && value.to === range.to;
-                    })()
-                  : preset.key === 'week'
-                    ? range.from === isoShift(new Date(), { days: -6 }) && range.to === todayISO()
-                    : range.from === `${new Date().getFullYear()}-01-01` && range.to === todayISO();
-            return (
-              <button
-                type="button"
-                key={preset.key}
-                className={`preset-chip ${active ? 'is-active' : ''}`.trim()}
-                onClick={() => applyPreset(preset)}
+        <div className="report-filter-content">
+          <div className="report-filter-date-row">
+            <Field label="From">
+              <input
+                type="date"
+                className="input"
+                value={range.from}
+                max={range.to}
+                onChange={(event) => setRange((current) => ({ ...current, from: event.target.value }))}
+              />
+            </Field>
+            <Field label="To">
+              <input
+                type="date"
+                className="input"
+                value={range.to}
+                min={range.from}
+                max={todayISO()}
+                onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
+              />
+            </Field>
+            <Field label="Quick range">
+              <SelectInput
+                value={activePreset}
+                onChange={(event) => {
+                  const preset = PRESETS.find((item) => item.key === event.target.value);
+                  if (preset) applyPreset(preset);
+                }}
+                placeholder="Custom date range"
               >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
+                {PRESETS.map((preset) => (
+                  <option value={preset.key} key={preset.key}>{preset.label}</option>
+                ))}
+              </SelectInput>
+            </Field>
+          </div>
 
-        <div className="filters-bar filters-bar--wrap">
-          <Field label="From">
-            <input
-              type="date"
-              className="input"
-              value={range.from}
-              max={range.to}
-              onChange={(event) => setRange((current) => ({ ...current, from: event.target.value }))}
-            />
-          </Field>
-          <Field label="To">
-            <input
-              type="date"
-              className="input"
-              value={range.to}
-              min={range.from}
-              max={todayISO()}
-              onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
-            />
-          </Field>
-          <Field label="Department">
-            <SelectInput
-              value={departmentId}
-              onChange={(event) => {
-                setDepartmentId(event.target.value);
-                setOfficeId('');
-              }}
-              placeholder="All departments"
-            >
-              {reference.departments.map((department) => (
-                <option value={department.id} key={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </SelectInput>
-          </Field>
-          <Field label="Office">
-            <SelectInput value={officeId} onChange={(event) => setOfficeId(event.target.value)} placeholder="All offices">
-              {officeOptions.map((office) => (
-                <option value={office.id} key={office.id}>
-                  {office.name}
-                </option>
-              ))}
-            </SelectInput>
-          </Field>
-          <Field label="Staff member">
-            <SelectInput value={staffId} onChange={(event) => setStaffId(event.target.value)} placeholder="All staff">
-              {staffOptions.map((member) => (
-                <option value={member.id} key={member.id}>
-                  {member.name}
-                </option>
-              ))}
-            </SelectInput>
-          </Field>
-          <Field label="Attendance status">
-            <SelectInput value={status} onChange={(event) => setStatus(event.target.value)} placeholder="All statuses">
-              <option value="present">Present</option>
-              <option value="late">Late</option>
-              <option value="absent">Absent</option>
-              <option value="half_day">Half day</option>
-            </SelectInput>
-          </Field>
-          <button type="button" className="btn btn--outline btn--sm filters-bar__button" onClick={() => refresh()}>
-            <Icon name="refresh" size={15} className={loading ? 'spin' : ''} />
-            Apply filters
-          </button>
+          <div className="report-filter-divider" />
+
+          <div className="report-filter-grid">
+            <Field label="Position">
+              <SelectInput value={staffPositionId} onChange={(event) => setStaffPositionId(event.target.value)} placeholder="All positions">
+                {positionOptions.map((position) => (
+                  <option value={position.id} key={position.id}>{position.title}</option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="Department">
+              <SelectInput
+                value={departmentId}
+                onChange={(event) => {
+                  setDepartmentId(event.target.value);
+                  setOfficeId('');
+                  setStaffPositionId('');
+                }}
+                placeholder="All departments"
+              >
+                {reference.departments.map((department) => (
+                  <option value={department.id} key={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="Office">
+              <SelectInput value={officeId} onChange={(event) => setOfficeId(event.target.value)} placeholder="All offices">
+                {officeOptions.map((office) => (
+                  <option value={office.id} key={office.id}>
+                    {office.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="Staff member">
+              <SelectInput value={staffId} onChange={(event) => setStaffId(event.target.value)} placeholder="All staff">
+                {staffOptions.map((member) => (
+                  <option value={member.id} key={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="Attendance status">
+              <SelectInput value={status} onChange={(event) => setStatus(event.target.value)} placeholder="All statuses">
+                <option value="present">Present</option>
+                <option value="late">Late</option>
+                <option value="absent">Absent</option>
+                <option value="half_day">Half day</option>
+              </SelectInput>
+            </Field>
+          </div>
+
+          <div className="report-filter-actions">
+            <span className="report-filter-hint">Results update as you change filters.</span>
+            <button type="button" className="btn btn--outline btn--sm" onClick={() => refresh()}>
+              <Icon name="refresh" size={15} className={loading ? 'spin' : ''} />
+              Refresh report
+            </button>
+          </div>
         </div>
       </SectionCard>
 
@@ -423,6 +448,7 @@ export default function Reports() {
                         <th>Staff member</th>
                         <th>Department</th>
                         <th>Office</th>
+                        <th>Position</th>
                         <th>Present</th>
                         <th>Late</th>
                         <th>Absent</th>
@@ -437,7 +463,7 @@ export default function Reports() {
                         <tr key={member.id}>
                           <td>
                             <div className="table-person">
-                              <Avatar name={member.name} size="xs" />
+                              <Avatar name={member.name} src={member.avatar_url} size="xs" />
                               <div>
                                 <strong>{member.name}</strong>
                                 <small>{member.employee_code || '—'}</small>
@@ -446,6 +472,7 @@ export default function Reports() {
                           </td>
                           <td>{member.department || '—'}</td>
                           <td>{member.office || '—'}</td>
+                          <td>{member.position || '—'}</td>
                           <td><span className="metric-pill metric-pill--green">{member.present}</span></td>
                           <td><span className="metric-pill metric-pill--amber">{member.late}</span></td>
                           <td><span className="metric-pill metric-pill--rose">{member.absent}</span></td>

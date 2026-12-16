@@ -14,7 +14,7 @@ class ReportService
     /**
      * Build the complete attendance report payload for the actor's scope.
      *
-     * @param  array{department_id?: int|null, office_id?: int|null, user_id?: int|null, status?: string|null}  $filters
+     * @param  array{department_id?: int|null, office_id?: int|null, user_id?: int|null, staff_position_id?: int|null, status?: string|null}  $filters
      */
     public function attendanceReport(User $actor, Carbon $from, Carbon $to, array $filters = []): array
     {
@@ -25,8 +25,8 @@ class ReportService
         $staffQuery = User::query()
             ->where('level', User::LEVEL_STAFF)
             ->active()
-            ->select(['id', 'name', 'employee_code', 'job_title', 'department_id', 'office_id'])
-            ->with(['department:id,name', 'office:id,name']);
+            ->select(['id', 'name', 'employee_code', 'avatar_path', 'job_title', 'department_id', 'office_id', 'staff_position_id'])
+            ->with(['department:id,name', 'office:id,name', 'staffPosition:id,title']);
 
         if ($actor->isStaff()) {
             $staffQuery->whereKey($actor->id);
@@ -46,6 +46,10 @@ class ReportService
 
         if (! empty($filters['user_id'])) {
             $staffQuery->whereKey((int) $filters['user_id']);
+        }
+
+        if (! empty($filters['staff_position_id'])) {
+            $staffQuery->where('staff_position_id', (int) $filters['staff_position_id']);
         }
 
         $staff = $staffQuery->orderBy('name')->get();
@@ -167,8 +171,10 @@ class ReportService
                 'id' => $member->id,
                 'name' => $member->name,
                 'employee_code' => $member->employee_code,
+                'avatar_url' => $member->avatarUrl(),
                 'department' => $member->department?->name,
                 'office' => $member->office?->name,
+                'position' => $member->staffPosition?->title,
                 'present' => $present,
                 'late' => $rows->where('status', 'late')->count(),
                 'absent' => $absent,
@@ -213,7 +219,7 @@ class ReportService
         $from = $from->copy()->startOfDay();
         $to = $to->copy()->startOfDay();
 
-        $attendance = Attendance::with(['locations', 'office'])
+        $attendance = Attendance::with(['office'])
             ->where('user_id', $staff->id)
             ->whereBetween('attendance_date', [$from->toDateString(), $to->toDateString()])
             ->orderBy('attendance_date')
@@ -251,6 +257,7 @@ class ReportService
                 'name' => $staff->name,
                 'employee_code' => $staff->employee_code,
                 'job_title' => $staff->job_title,
+                'position' => $staff->staffPosition?->title,
                 'email' => $staff->email,
                 'department' => $staff->department?->name,
                 'office' => $staff->office?->name,

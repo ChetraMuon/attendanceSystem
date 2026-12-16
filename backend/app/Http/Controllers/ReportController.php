@@ -143,6 +143,7 @@ class ReportController extends Controller
             'department_id' => $request->filled('department_id') ? $request->integer('department_id') : null,
             'office_id' => $request->filled('office_id') ? $request->integer('office_id') : null,
             'user_id' => $request->filled('user_id') ? $request->integer('user_id') : null,
+            'staff_position_id' => $request->filled('staff_position_id') ? $request->integer('staff_position_id') : null,
             'status' => $request->filled('status') ? $request->string('status')->toString() : null,
         ];
     }

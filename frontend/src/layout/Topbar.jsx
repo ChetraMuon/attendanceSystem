@@ -92,7 +92,7 @@ export default function Topbar({ path, onMenu }) {
             aria-expanded={menuOpen}
             aria-haspopup="menu"
           >
-            <Avatar name={user?.name} size="sm" />
+            <Avatar name={user?.name} src={user?.avatar_url} size="sm" />
             <span className="account-chip__copy">
               <strong>{user?.name}</strong>
               <small>{user?.job_title || user?.roles?.[0]?.name || 'Member'}</small>
@@ -103,7 +103,7 @@ export default function Topbar({ path, onMenu }) {
           {menuOpen && (
             <div className="account-menu__panel" role="menu">
               <div className="account-menu__header">
-                <Avatar name={user?.name} size="md" />
+                <Avatar name={user?.name} src={user?.avatar_url} size="md" />
                 <div>
                   <strong>{user?.name}</strong>
                   <span>{user?.email}</span>

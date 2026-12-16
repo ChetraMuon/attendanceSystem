@@ -12,6 +12,7 @@ import PermissionRequests from './pages/PermissionRequests';
 import FieldWork from './pages/FieldWork';
 import Reports from './pages/Reports';
 import Staff from './pages/Staff';
+import AddStaff from './pages/AddStaff';
 import Departments from './pages/Departments';
 import Offices from './pages/Offices';
 import { DepartmentUsers, OfficeUsers } from './pages/OrganizationUsers';
@@ -29,6 +30,7 @@ const ROUTES = {
   '/field-work': FieldWork,
   '/reports': Reports,
   '/staff': Staff,
+  '/staff/add': AddStaff,
   '/departments': Departments,
   '/offices': Offices,
   '/department-users': DepartmentUsers,

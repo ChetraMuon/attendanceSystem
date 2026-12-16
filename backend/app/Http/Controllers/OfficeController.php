@@ -39,7 +39,7 @@ class OfficeController extends Controller
     public function store(OfficeRequest $request)
     {
         $actor = $request->user();
-        $data = $request->validated();
+        $data = $this->syncLegacySchedule($request->validated());
 
         if ($actor->isDepartmentLevel()) {
             if ((int) $data['department_id'] !== (int) $actor->department_id) {
@@ -67,7 +67,7 @@ class OfficeController extends Controller
     public function update(OfficeRequest $request, Office $office)
     {
         $this->authorize('update', $office);
-        $data = $request->validated();
+        $data = $this->syncLegacySchedule($request->validated());
 
         if ($request->user()->isDepartmentLevel() && (int) $data['department_id'] !== (int) $request->user()->department_id) {
             return $this->error('You can only manage offices inside your own department.', 403);
@@ -92,5 +92,18 @@ class OfficeController extends Controller
         ActivityLogger::log('office.deleted', 'Deleted office '.$name, $office);
 
         return $this->success(null, 'Office deleted successfully.');
+    }
+
+    private function syncLegacySchedule(array $data): array
+    {
+        if (! empty($data['morning_start_time'])) {
+            $data['work_start_time'] = $data['morning_start_time'];
+        }
+
+        if (! empty($data['afternoon_end_time'])) {
+            $data['work_end_time'] = $data['afternoon_end_time'];
+        }
+
+        return $data;
     }
 }

@@ -16,7 +16,7 @@ class ActivityLogController extends Controller
         $perPage = min(max((int) $request->integer('per_page', 25), 1), 100);
 
         $query = ActivityLog::query()
-            ->with(['user:id,name,email,level,office_id,department_id', 'user.roles.permissions', 'user.directPermissions'])
+            ->with(['user:id,name,email,avatar_path,level,office_id,department_id', 'user.roles.permissions', 'user.directPermissions'])
             ->when($request->filled('action'), fn ($q) => $q->where('action', 'like', '%'.$request->string('action')->toString().'%'))
             ->when($request->filled('user_id'), fn ($q) => $q->where('user_id', $request->integer('user_id')))
             ->when($request->filled('date_from'), fn ($q) => $q->where('created_at', '>=', Carbon::parse($request->date('date_from'))->startOfDay()))

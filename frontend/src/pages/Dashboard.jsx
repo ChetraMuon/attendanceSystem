@@ -87,7 +87,7 @@ function RequestList({ requests = [], showUser = false }) {
       {requests.map((request) => (
         <li key={request.id}>
           <button type="button" className="request-list__item" onClick={() => navigate('/permission-requests')}>
-            {showUser && <Avatar name={request.user?.name || 'Staff'} size="sm" />}
+            {showUser && <Avatar name={request.user?.name || 'Staff'} src={request.user?.avatar_url} size="sm" />}
             <span className={`request-list__icon request-list__icon--${request.type || 'personal'}`}>
               <Icon name={request.type === 'sick' ? 'activity' : 'file-text'} size={16} />
             </span>
@@ -138,7 +138,7 @@ function AttendanceTable({ records = [], showUser = true }) {
               {showUser && (
                 <td>
                   <div className="table-person">
-                    <Avatar name={record.user?.name || 'Staff'} size="xs" />
+                    <Avatar name={record.user?.name || 'Staff'} src={record.user?.avatar_url} size="xs" />
                     <div>
                       <strong>{record.user?.name || '—'}</strong>
                       <small>{record.user?.employee_code || record.office?.name || ''}</small>
@@ -283,6 +283,7 @@ function StaffDashboard({ dashboard, refresh }) {
 }
 
 function ManagerDashboard({ dashboard, refresh }) {
+  const { user } = useAuth();
   const stats = dashboard.stats || [];
   const attendance = dashboard.attendance || {};
   const charts = dashboard.charts || {};
@@ -295,6 +296,11 @@ function ManagerDashboard({ dashboard, refresh }) {
 
   return (
     <>
+      {user?.level === 'office' && (
+        <div className="dashboard-grid dashboard-grid--staff-hero">
+          <AttendancePanel compact onChanged={refresh} />
+        </div>
+      )}
       <div className="stats-grid">
         {stats.map((stat) => (
           <StatCard
@@ -426,7 +432,7 @@ function ManagerDashboard({ dashboard, refresh }) {
                     <tr key={member.user_id}>
                       <td>
                         <div className="table-person">
-                          <Avatar name={member.name} size="xs" />
+                          <Avatar name={member.name} src={member.avatar_url} size="xs" />
                           <div>
                             <strong>{member.name}</strong>
                             <small>{member.employee_code || '—'}</small>
@@ -560,9 +566,13 @@ export default function Dashboard() {
           </>
         }
         meta={
-          <span className={`scope-chip scope-chip--${reference.ip_authorized ? 'ok' : 'warn'}`}>
-            <Icon name={reference.ip_authorized ? 'wifi' : 'shield'} size={13} />
-            {reference.ip_authorized ? `Authorized network ${reference.client_ip || ''}` : 'Network unverified — attendance restricted'}
+          <span className={`scope-chip scope-chip--${reference.ip_authorized || reference.field_work_ip_exemption ? 'ok' : 'warn'}`}>
+            <Icon name={reference.ip_authorized ? 'wifi' : reference.field_work_ip_exemption ? 'briefcase' : 'shield'} size={13} />
+            {reference.ip_authorized
+              ? `Authorized network ${reference.client_ip || ''}`
+              : reference.field_work_ip_exemption
+                ? 'Approved field work — off-site attendance allowed'
+                : 'Network unverified — attendance restricted'}
           </span>
         }
       />

@@ -8,6 +8,8 @@ const EMPTY_REFERENCE = {
   departments: [],
   offices: [],
   staff: [],
+  assignment_titles: [],
+  staff_positions: [],
   roles: [],
   permissions: [],
   request_types: [],
@@ -15,6 +17,8 @@ const EMPTY_REFERENCE = {
   client_ip: '',
   ip_authorized: false,
   ip_rule: null,
+  attendance_allowed: false,
+  field_work_ip_exemption: false,
   today: '',
   timezone: 'UTC',
 };

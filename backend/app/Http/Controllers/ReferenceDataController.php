@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ManagesUserAccounts;
 use App\Models\Department;
+use App\Models\AssignmentTitle;
+use App\Models\FieldWorkRequest;
 use App\Models\Office;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\StaffPosition;
 use App\Models\User;
 use App\Services\IpAuthorizationService;
 use Illuminate\Http\Request;
@@ -38,7 +41,19 @@ class ReferenceDataController extends Controller
             ->when($actor->isStaff(), fn ($q) => $q->whereKey($actor->id))
             ->orderBy('name')
             ->limit(500)
-            ->get(['id', 'name', 'employee_code', 'office_id', 'department_id']);
+            ->get(['id', 'name', 'employee_code', 'office_id', 'department_id', 'staff_position_id']);
+
+        $assignmentTitles = AssignmentTitle::query()
+            ->where('is_active', true)
+            ->when(! $actor->isAdmin(), fn ($q) => $q->where('department_id', $actor->department_id))
+            ->orderBy('title')
+            ->get(['id', 'department_id', 'title']);
+
+        $staffPositions = StaffPosition::query()
+            ->where('is_active', true)
+            ->when(! $actor->isAdmin(), fn ($q) => $q->where('department_id', $actor->department_id))
+            ->orderBy('title')
+            ->get(['id', 'department_id', 'title']);
 
         $roleLevels = $actor->isAdmin()
             ? [User::LEVEL_DEPARTMENT, User::LEVEL_OFFICE, User::LEVEL_STAFF]
@@ -61,11 +76,18 @@ class ReferenceDataController extends Controller
 
         $clientIp = (string) $request->ip();
         $rule = $ipService->matchedRule($actor, $clientIp);
+        $fieldWorkIpExemption = $actor->isStaff()
+            && ! $rule
+            && FieldWorkRequest::query()
+                ->approvedDepartmentAssignmentForAttendance($actor, now()->toDateString())
+                ->exists();
 
         return $this->success([
             'departments' => $departments,
             'offices' => $offices,
             'staff' => $staff,
+            'assignment_titles' => $assignmentTitles,
+            'staff_positions' => $staffPositions,
             'roles' => $roles->unique('id')->map(fn ($role) => [
                 'id' => $role->id,
                 'name' => $role->name,
@@ -94,6 +116,8 @@ class ReferenceDataController extends Controller
             'client_ip' => $clientIp,
             'ip_authorized' => $rule !== null,
             'ip_rule' => $rule?->label,
+            'attendance_allowed' => $rule !== null || $fieldWorkIpExemption,
+            'field_work_ip_exemption' => $fieldWorkIpExemption,
             'today' => now()->toDateString(),
             'timezone' => config('app.timezone'),
         ]);

@@ -6,6 +6,7 @@ use App\Http\Requests\ApproveRequest;
 use App\Http\Requests\FieldWorkStoreRequest;
 use App\Http\Requests\RejectRequest;
 use App\Http\Resources\FieldWorkRequestResource;
+use App\Models\AssignmentTitle;
 use App\Models\FieldWorkRequest;
 use App\Models\RequestApproval;
 use App\Services\ActivityLogger;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use App\Models\User;
 
 class FieldWorkController extends Controller
 {
@@ -28,11 +30,12 @@ class FieldWorkController extends Controller
 
         $query = FieldWorkRequest::query()
             ->with([
-                'user:id,name,employee_code,email,office_id,department_id',
+                'user:id,name,employee_code,email,avatar_path,office_id,department_id',
                 'user.roles.permissions', 'user.directPermissions',
-                'reviewer:id,name', 'reviewer.roles.permissions', 'reviewer.directPermissions',
+                'reviewer:id,name,avatar_path', 'reviewer.roles.permissions', 'reviewer.directPermissions',
+                'assignedBy:id,name,avatar_path',
                 'department:id,name,code', 'office:id,name,code',
-                'photos', 'approvals.approver',
+                'photos', 'approvals.approver', 'assignedBy:id,name,avatar_path',
             ])
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($request->filled('date_from'), fn ($q) => $q->whereDate('work_date', '>=', $request->date('date_from')->toDateString()))
@@ -63,13 +66,40 @@ class FieldWorkController extends Controller
     public function store(FieldWorkStoreRequest $request)
     {
         $user = $request->user();
+        if ($user->isStaff()) {
+            return $this->error('Staff members confirm field work assignments sent by managers. They cannot submit a new field work assignment.', 403);
+        }
+
         $data = $request->validated();
         $paths = [];
         $photos = [];
+        $isManager = ! $user->isStaff();
+        $assignee = $isManager ? User::active()->findOrFail((int) $data['user_id']) : $user;
+
+        if ($assignee->level !== User::LEVEL_STAFF) {
+            return $this->error('Field work can only be assigned to staff accounts.', 422);
+        }
+
+        if ($user->isDepartmentLevel() && (int) $assignee->department_id !== (int) $user->department_id) {
+            return $this->error('You can only assign field work within your department.', 403);
+        }
+        if ($user->isOfficeLevel() && (int) $assignee->office_id !== (int) $user->office_id) {
+            return $this->error('You can only assign field work within your office.', 403);
+        }
+
+        $assignmentTitle = AssignmentTitle::query()
+            ->whereKey((int) $data['assignment_title_id'])
+            ->where('department_id', $assignee->department_id)
+            ->where('is_active', true)
+            ->first();
+
+        if (! $assignmentTitle) {
+            return $this->error('Select an active assignment title from the staff member’s department.', 422);
+        }
 
         try {
             foreach ($request->file('photos', []) as $file) {
-                $path = $file->store('field-work/'.$user->id, 'local');
+                $path = $file->store('field-work/'.$assignee->id, 'local');
                 $paths[] = $path;
                 $photos[] = [
                     'path' => $path,
@@ -79,22 +109,23 @@ class FieldWorkController extends Controller
                 ];
             }
 
-            $fieldWork = DB::transaction(function () use ($user, $data, $photos) {
+            $fieldWork = DB::transaction(function () use ($user, $assignee, $assignmentTitle, $data, $photos, $isManager) {
                 $fieldWork = FieldWorkRequest::create([
-                    'user_id' => $user->id,
-                    'department_id' => $user->department_id,
-                    'office_id' => $user->office_id,
-                    'title' => $data['title'],
+                    'user_id' => $assignee->id,
+                    'department_id' => $assignee->department_id,
+                    'office_id' => $assignee->office_id,
+                    'title' => $assignmentTitle->title,
+                    'assignment_title_id' => $assignmentTitle->id,
                     'destination' => $data['destination'],
                     'work_date' => $data['work_date'],
                     'start_time' => $data['start_time'],
                     'expected_end_time' => $data['expected_end_time'],
                     'description' => $data['description'] ?? null,
                     'status' => FieldWorkRequest::STATUS_PENDING,
-                    'latitude' => $data['latitude'],
-                    'longitude' => $data['longitude'],
-                    'accuracy' => $data['accuracy'] ?? null,
-                    'location_address' => $data['location_address'] ?? null,
+                    'assigned_by' => $isManager ? $user->id : null,
+                    'reviewed_by' => null,
+                    'reviewed_at' => null,
+                    'review_comment' => null,
                     'submitted_at' => now(),
                 ]);
 
@@ -112,16 +143,29 @@ class FieldWorkController extends Controller
             throw $exception;
         }
 
-        ActivityLogger::log('field_work.submitted', $user->name.' submitted a field work request', $fieldWork, [
+        $activityMessage = $isManager
+            ? $user->name.' sent a field work request to '.$assignee->name
+            : $user->name.' submitted a field work request';
+        ActivityLogger::log('field_work.submitted', $activityMessage, $fieldWork, [
             'destination' => $fieldWork->destination,
             'work_date' => $fieldWork->work_date->toDateString(),
         ]);
 
-        $this->notifier->notifyApprovers($fieldWork, $user, 'field_work');
+        if ($isManager) {
+            $this->notifier->notifyRequester(
+                $assignee,
+                'Field work assigned',
+                $user->name.' sent field work "'.$fieldWork->title.'" for '.$fieldWork->work_date->toDateString().', '.$fieldWork->start_time.'-'.$fieldWork->expected_end_time.'. Please confirm.',
+                '/field-work',
+                'approved'
+            );
+        } else {
+            $this->notifier->notifyApprovers($fieldWork, $user, 'field_work');
+        }
 
         return $this->success(
-            new FieldWorkRequestResource($fieldWork->load(['user', 'photos', 'office', 'department', 'approvals'])),
-            'Field work request submitted successfully.',
+            new FieldWorkRequestResource($fieldWork->load(['user', 'photos', 'office', 'department', 'approvals', 'assignedBy'])),
+            $isManager ? 'Field work request sent to staff successfully.' : 'Field work request submitted successfully.',
             null,
             201
         );
@@ -133,7 +177,7 @@ class FieldWorkController extends Controller
 
         $fieldWork->load([
             'user.department', 'user.office', 'user.roles.permissions', 'user.directPermissions',
-            'reviewer', 'department', 'office', 'photos', 'approvals.approver',
+            'reviewer', 'department', 'office', 'photos', 'approvals.approver', 'assignedBy',
         ]);
 
         return $this->success(new FieldWorkRequestResource($fieldWork));
@@ -147,6 +191,66 @@ class FieldWorkController extends Controller
     public function reject(RejectRequest $request, FieldWorkRequest $fieldWork)
     {
         return $this->review($request, $fieldWork, FieldWorkRequest::STATUS_REJECTED);
+    }
+
+    public function confirm(Request $request, FieldWorkRequest $fieldWork)
+    {
+        $actor = $request->user();
+
+        if ((int) $fieldWork->user_id !== (int) $actor->id) {
+            return $this->error('Only the assigned staff member can confirm this field work.', 403);
+        }
+        if (! $fieldWork->isPending() || ! $fieldWork->assigned_by) {
+            return $this->error('This field work assignment cannot be confirmed.', 409);
+        }
+
+        DB::transaction(function () use ($fieldWork, $actor) {
+            $fieldWork->update([
+                'status' => FieldWorkRequest::STATUS_APPROVED,
+                'reviewed_by' => $actor->id,
+                'reviewed_at' => now(),
+                'review_comment' => 'Confirmed by assigned staff.',
+            ]);
+
+            RequestApproval::create([
+                'requestable_type' => FieldWorkRequest::class,
+                'requestable_id' => $fieldWork->id,
+                'approver_id' => $actor->id,
+                'action' => FieldWorkRequest::STATUS_APPROVED,
+                'comment' => 'Confirmed by assigned staff.',
+            ]);
+        });
+
+        ActivityLogger::log(
+            'field_work.confirmed',
+            $actor->name.' confirmed assigned field work '.$fieldWork->title,
+            $fieldWork
+        );
+
+        if ($fieldWork->assigned_by) {
+            $manager = User::find($fieldWork->assigned_by);
+            if ($manager) {
+                $this->notifier->notifyRequester(
+                    $manager,
+                    'Field work confirmed',
+                    $actor->name.' confirmed field work "'.$fieldWork->title.'".',
+                    '/field-work',
+                    'approved'
+                );
+            }
+        }
+
+        $this->notifier->notifyDepartmentManagers(
+            $fieldWork,
+            'Field work confirmed',
+            $actor->name.' confirmed field work "'.$fieldWork->title.'" in '.$fieldWork->department?->name.'.',
+            $fieldWork->assigned_by
+        );
+
+        return $this->success(
+            new FieldWorkRequestResource($fieldWork->fresh()->load(['user', 'reviewer', 'assignedBy', 'photos', 'approvals.approver', 'office', 'department'])),
+            'Field work assignment confirmed successfully.'
+        );
     }
 
     private function review(Request $request, FieldWorkRequest $fieldWork, string $status)

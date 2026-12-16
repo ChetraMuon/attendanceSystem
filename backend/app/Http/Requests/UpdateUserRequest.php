@@ -26,6 +26,7 @@ class UpdateUserRequest extends FormRequest
             'employee_code' => ['nullable', 'string', 'max:40', Rule::unique('users', 'employee_code')->ignore($user?->id)],
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
             'office_id' => ['nullable', 'integer', 'exists:offices,id'],
+            'staff_position_id' => ['nullable', 'integer', 'exists:staff_positions,id'],
             'role_ids' => ['sometimes', 'array'],
             'role_ids.*' => ['integer', 'exists:roles,id'],
             'permissions' => ['nullable', 'array'],

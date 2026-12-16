@@ -14,7 +14,6 @@ import Badge from '../components/Badge';
 import Icon from '../components/Icon';
 import EmptyState from '../components/EmptyState';
 import Modal from '../components/Modal';
-import MiniMap from '../components/MiniMap';
 import AttendancePanel from '../components/AttendancePanel';
 import { ErrorBlock } from '../components/DataState';
 import { TableSkeleton } from '../components/Spinner';
@@ -30,8 +29,6 @@ import {
 
 function AttendanceDetailModal({ record, open, onClose }) {
   if (!record) return null;
-  const location = record.locations?.[0];
-  const checkOutLocation = record.locations?.find((item) => item.type === 'check_out');
 
   return (
     <Modal
@@ -74,40 +71,6 @@ function AttendanceDetailModal({ record, open, onClose }) {
         </div>
       )}
 
-      <div className="detail-section-title">
-        <h4>Location evidence</h4>
-        <span>{record.locations?.length || 0} capture(s)</span>
-      </div>
-
-      {record.locations?.length ? (
-        <div className="location-evidence">
-          {record.locations.map((item) => (
-            <div className="location-evidence__item" key={item.id}>
-              <div className="location-evidence__meta">
-                <Badge tone={item.type === 'check_in' ? 'success' : 'cyan'}>
-                  {item.type === 'check_in' ? 'Check in' : 'Check out'}
-                </Badge>
-                <span>{item.ip_address}</span>
-                {item.accuracy && <span>±{Math.round(item.accuracy)}m</span>}
-              </div>
-              {item.address && <p className="location-evidence__address">{item.address}</p>}
-            </div>
-          ))}
-          <MiniMap
-            latitude={location.latitude}
-            longitude={location.longitude}
-            label={`${record.user?.name || 'Staff'} · check-in location`}
-            height={220}
-          />
-          {checkOutLocation && checkOutLocation.id !== location.id && (
-            <p className="location-evidence__hint">
-              Check-out was captured at {Number(checkOutLocation.latitude).toFixed(5)}, {Number(checkOutLocation.longitude).toFixed(5)}.
-            </p>
-          )}
-        </div>
-      ) : (
-        <EmptyState compact icon="map-pin" title="No location captured" description="This record has no GPS evidence attached." />
-      )}
     </Modal>
   );
 }
@@ -128,7 +91,7 @@ function StaffHistory({ offices }) {
   return (
     <SectionCard
       title="Attendance history"
-      subtitle="Your recorded shifts, working hours and location evidence"
+      subtitle="Your recorded shifts and working hours"
       icon="calendar"
       action={
         <button type="button" className="btn btn--outline btn--sm" onClick={() => refresh()}>
@@ -290,8 +253,12 @@ function ManagerAttendance() {
           </button>
         </div>
         <span className="toolbar-row__hint">
-          <Icon name={reference.ip_authorized ? 'wifi' : 'shield'} size={14} />
-          {reference.ip_authorized ? 'Live company network' : 'Network unverified'}
+          <Icon name={reference.ip_authorized ? 'wifi' : reference.field_work_ip_exemption ? 'briefcase' : 'shield'} size={14} />
+          {reference.ip_authorized
+            ? 'Live company network'
+            : reference.field_work_ip_exemption
+              ? 'Approved field-work access'
+              : 'Network unverified'}
         </span>
       </div>
 
@@ -365,7 +332,7 @@ function ManagerAttendance() {
                       <tr key={row.user.id}>
                         <td>
                           <div className="table-person">
-                            <Avatar name={row.user.name} size="xs" />
+                            <Avatar name={row.user.name} src={row.user.avatar_url} size="xs" />
                             <div>
                               <strong>{row.user.name}</strong>
                               <small>{row.user.employee_code || '—'} · {row.user.department}</small>
@@ -461,7 +428,6 @@ function ManagerAttendance() {
                       <th>Check out 2</th>
                       <th>Hours</th>
                       <th>Status</th>
-                      <th>Location</th>
                       <th aria-label="Actions" />
                     </tr>
                   </thead>
@@ -470,7 +436,7 @@ function ManagerAttendance() {
                       <tr key={record.id}>
                         <td>
                           <div className="table-person">
-                            <Avatar name={record.user?.name || 'Staff'} size="xs" />
+                            <Avatar name={record.user?.name || 'Staff'} src={record.user?.avatar_url} size="xs" />
                             <div>
                               <strong>{record.user?.name || '—'}</strong>
                               <small>{record.user?.employee_code || record.office?.name}</small>
@@ -484,16 +450,6 @@ function ManagerAttendance() {
                         <td>{formatTime(record.check_out_at_2)}</td>
                         <td>{minutesToHours(record.worked_minutes)}</td>
                         <td><Badge status={record.status} dot /></td>
-                        <td>
-                          {record.locations?.[0] ? (
-                            <span className="location-chip">
-                              <Icon name="map-pin" size={13} />
-                              {Number(record.locations[0].latitude).toFixed(3)}, {Number(record.locations[0].longitude).toFixed(3)}
-                            </span>
-                          ) : (
-                            <span className="cell-muted">—</span>
-                          )}
-                        </td>
                         <td className="cell-actions">
                           <button type="button" className="icon-button icon-button--sm" onClick={() => setDetail(record)} aria-label="View record">
                             <Icon name="eye" size={16} />
@@ -519,29 +475,36 @@ export default function Attendance() {
   const { user } = useAuth();
   const { reference } = useAppData();
   const isStaff = user?.level === 'staff';
+  const canCheckAttendance = isStaff || user?.level === 'office';
 
   return (
     <div className="page">
       <PageHeader
         eyebrow="Attendance"
-        title={isStaff ? 'My attendance' : 'Attendance control'}
+        title={canCheckAttendance ? 'My attendance' : 'Attendance control'}
         description={
-          isStaff
-            ? 'Check in from an authorized company network. Your GPS position and timestamp are recorded.'
-            : 'Monitor today’s roster, audit attendance history and review location evidence.'
+          canCheckAttendance
+            ? 'Check in from an authorized company network or with an approved department field-work assignment. Your IP and timestamp are recorded.'
+            : 'Monitor today’s roster and audit attendance history.'
         }
         meta={
-          <span className="scope-chip">
+          <span className={`scope-chip scope-chip--${reference.ip_authorized || reference.field_work_ip_exemption ? 'ok' : 'warn'}`}>
             <Icon name="globe" size={13} />
-            {reference.ip_authorized ? `Authorized · ${reference.client_ip}` : `Restricted · ${reference.client_ip || 'unknown IP'}`}
+            {reference.ip_authorized
+              ? `Authorized · ${reference.client_ip}`
+              : reference.field_work_ip_exemption
+                ? 'Approved field-work access'
+                : `Restricted · ${reference.client_ip || 'unknown IP'}`}
           </span>
         }
       />
 
-      {isStaff ? (
+      {canCheckAttendance ? (
         <>
           <AttendancePanel onChanged={() => {}} />
-          <StaffHistory offices={reference.offices} />
+          {isStaff
+            ? <StaffHistory offices={reference.offices} />
+            : <ManagerAttendance />}
         </>
       ) : (
         <ManagerAttendance />

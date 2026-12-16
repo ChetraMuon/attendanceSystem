@@ -17,7 +17,7 @@
   --text-faint: #94a3b8;
 
   --brand: #0c8442;
-  --brand-bright: #0c8442;
+  --brand-bright: #12a34f;
   --brand-strong: #096837;
   --brand-soft: #eaf7ef;
   --brand-line: #b7dfc7;
@@ -45,7 +45,7 @@
   --slate-soft: #f1f5f9;
 
   --sidebar-bg: #0c8442;
-  --sidebar-bg-deep: #0c8442;
+  --sidebar-bg-deep: #086a35;
   --sidebar-text: #ffffff;
   --sidebar-muted: #d4f1df;
 
@@ -112,7 +112,7 @@
   --slate-soft: #1a2740;
 
   --sidebar-bg: #0c8442;
-  --sidebar-bg-deep: #0c8442;
+  --sidebar-bg-deep: #086a35;
   --sidebar-text: #ffffff;
   --sidebar-muted: #d4f1df;
 
@@ -379,8 +379,8 @@ img {
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #2a63f0 0%, #1a46c4 58%, #193a9e 100%);
-  box-shadow: 0 14px 28px -12px rgba(29, 78, 216, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: linear-gradient(135deg, #17a352 0%, #0a773c 58%, #07612f 100%);
+  box-shadow: 0 14px 28px -12px rgba(12, 132, 66, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .btn--outline {
@@ -774,6 +774,35 @@ img {
   white-space: nowrap;
 }
 
+.schedule-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.schedule-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.schedule-line__label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-faint);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .location-chip {
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -805,7 +834,7 @@ img {
 }
 
 .progress--blue .progress__bar {
-  background: linear-gradient(90deg, #55c886, #0c8442);
+  background: linear-gradient(90deg, #55cff4, #01a4df);
 }
 
 .progress--green .progress__bar {

@@ -6,7 +6,11 @@ use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\LoginRequest;
 use App\Http\Resources\AttendanceResource;
 use App\Http\Resources\UserResource;
+use App\Http\Resources\PermissionRequestResource;
+use App\Http\Resources\FieldWorkRequestResource;
 use App\Models\Attendance;
+use App\Models\PermissionRequest;
+use App\Models\FieldWorkRequest;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
@@ -39,7 +43,7 @@ class AuthController extends Controller
 
         ActivityLogger::log('auth.login', $user->name.' signed in', $user, ['ip' => $request->ip()]);
 
-        $today = Attendance::with('locations')
+        $today = Attendance::query()
             ->where('user_id', $user->id)
             ->where('attendance_date', now()->toDateString())
             ->first();
@@ -58,14 +62,41 @@ class AuthController extends Controller
         $user = $request->user();
         $user->load(['department', 'office', 'staffProfile', 'roles.permissions', 'directPermissions']);
 
-        $today = Attendance::with('locations')
+        $today = Attendance::query()
             ->where('user_id', $user->id)
             ->where('attendance_date', now()->toDateString())
             ->first();
 
+        $personalData = null;
+        if ($user->isStaff()) {
+            $monthStart = now()->startOfMonth()->toDateString();
+            $monthEnd = now()->endOfMonth()->toDateString();
+            $monthAttendance = Attendance::where('user_id', $user->id)
+                ->whereBetween('attendance_date', [$monthStart, $monthEnd])
+                ->get();
+
+            $personalData = [
+                'attendance_this_month' => $monthAttendance->whereNotNull('check_in_at')->count(),
+                'late_this_month' => $monthAttendance->where('status', 'late')->count(),
+                'worked_minutes_this_month' => (int) $monthAttendance->sum('worked_minutes'),
+                'pending_permission_requests' => PermissionRequest::where('user_id', $user->id)->where('status', 'pending')->count(),
+                'pending_field_work' => FieldWorkRequest::where('user_id', $user->id)->where('status', 'pending')->count(),
+                'recent_attendance' => AttendanceResource::collection(
+                    Attendance::where('user_id', $user->id)->latest('attendance_date')->limit(5)->get()
+                ),
+                'recent_permission_requests' => PermissionRequestResource::collection(
+                    PermissionRequest::with(['reviewer', 'department', 'office'])->where('user_id', $user->id)->latest()->limit(5)->get()
+                ),
+                'recent_field_work' => FieldWorkRequestResource::collection(
+                    FieldWorkRequest::with(['reviewer', 'assignedBy', 'department', 'office'])->where('user_id', $user->id)->latest()->limit(5)->get()
+                ),
+            ];
+        }
+
         return $this->success([
             'user' => new UserResource($user),
             'today_attendance' => $today ? new AttendanceResource($today) : null,
+            'personal_data' => $personalData,
             'home_route' => $this->homeRoute($user),
         ]);
     }

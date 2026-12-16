@@ -12,7 +12,6 @@
     "axios": "^1.7.9",
     "framework7": "^8.3.3",
     "framework7-react": "^8.3.3",
-    "leaflet": "^1.9.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

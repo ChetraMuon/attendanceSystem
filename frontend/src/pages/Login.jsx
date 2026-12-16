@@ -91,11 +91,10 @@ export default function Login() {
             </li>
             <li>
               <span>
-                <Icon name="map-pin" size={17} />
+                <Icon name="camera" size={17} />
               </span>
               <div>
-                <strong>GPS & photo verified</strong>
-                <p>Every request carries location evidence and timestamped photos.</p>
+                <p>Every request can carry timestamped supporting photos.</p>
               </div>
             </li>
             <li>

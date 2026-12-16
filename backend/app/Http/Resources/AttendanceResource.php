@@ -31,7 +31,6 @@ class AttendanceResource extends JsonResource
             'user' => new UserResource($this->whenLoaded('user')),
             'department' => new DepartmentResource($this->whenLoaded('department')),
             'office' => new OfficeResource($this->whenLoaded('office')),
-            'locations' => AttendanceLocationResource::collection($this->whenLoaded('locations')),
             'created_at' => $this->created_at,
         ];
     }

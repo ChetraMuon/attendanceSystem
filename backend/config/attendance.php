@@ -7,7 +7,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | The grace period is the number of minutes after an office's configured
-    | start time before a check-in is recorded as late. GPS/IP checks are
+    | start time before a check-in is recorded as late. IP checks are
     | performed server-side and cannot be influenced by the client.
     |
     */

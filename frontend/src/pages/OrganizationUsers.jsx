@@ -223,7 +223,7 @@ function OrganizationUsers({ level }) {
                     <tr key={account.id}>
                       <td>
                         <div className="table-person">
-                          <Avatar name={account.name} size="sm" />
+                          <Avatar name={account.name} src={account.avatar_url} size="sm" />
                           <div>
                             <strong>{account.name}</strong>
                             <small>{account.email}</small>

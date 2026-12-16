@@ -51,4 +51,22 @@ class RequestNotifier
             type: 'request_'.$status,
         ));
     }
+
+    public function notifyDepartmentManagers(FieldWorkRequest $request, string $title, string $message, ?int $exceptUserId = null): void
+    {
+        $recipients = User::query()
+            ->active()
+            ->where('level', User::LEVEL_DEPARTMENT)
+            ->where('department_id', $request->department_id)
+            ->when($exceptUserId, fn ($query) => $query->whereKeyNot($exceptUserId))
+            ->get()
+            ->filter(fn (User $user) => $user->hasPermission('approve_field_work'));
+
+        Notification::send($recipients, new AppNotification(
+            title: $title,
+            message: $message,
+            url: '/field-work',
+            type: 'request_approved',
+        ));
+    }
 }

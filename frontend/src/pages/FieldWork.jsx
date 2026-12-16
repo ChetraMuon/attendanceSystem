@@ -18,10 +18,8 @@ import Modal from '../components/Modal';
 import Spinner, { TableSkeleton } from '../components/Spinner';
 import { ErrorBlock } from '../components/DataState';
 import { Field, SelectInput, TextArea, TextInput } from '../components/FormField';
-import LocationCapture from '../components/LocationCapture';
 import PhotoUploader from '../components/PhotoUploader';
 import SecureImage from '../components/SecureImage';
-import MiniMap from '../components/MiniMap';
 import { formatDate, formatDateTime, formatTimeRange, todayISO } from '../utils/format';
 
 const STATUS_TABS = [
@@ -31,19 +29,86 @@ const STATUS_TABS = [
   { value: 'rejected', label: 'Rejected' },
 ];
 
-const EMPTY_LOCATION = { latitude: '', longitude: '', accuracy: null, address: '' };
+function AssignmentTitlesModal({ open, onClose, onChanged }) {
+  const toast = useToast();
+  const { data: titles, loading, error, refresh } = useApi(open ? '/assignment-titles' : null);
+  const [title, setTitle] = useState('');
+  const [titleError, setTitleError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const createTitle = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setTitleError('');
+    try {
+      const response = await api.post('/assignment-titles', { title: title.trim() });
+      toast.success(response.message || 'Assignment title created.');
+      setTitle('');
+      await refresh();
+      onChanged?.();
+    } catch (requestError) {
+      setTitleError(getValidationErrors(requestError).title || getErrorMessage(requestError));
+      toast.error(getErrorMessage(requestError));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Department assignment titles"
+      subtitle="Create reusable titles for staff field-work assignments in your department."
+      eyebrow="Field work"
+      icon="briefcase"
+      size="md"
+      dismissible={!saving}
+    >
+      <form className="form-grid" onSubmit={createTitle}>
+        <Field label="Assignment title" required error={titleError} span>
+          <TextInput
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="e.g. Client site visit"
+            maxLength={150}
+            required
+          />
+        </Field>
+        <div className="form-actions field--span">
+          <button type="submit" className="btn btn--primary" disabled={saving}>
+            {saving ? <Spinner size="sm" /> : <Icon name="plus" size={16} />}
+            {saving ? 'Creating…' : 'Create title'}
+          </button>
+        </div>
+      </form>
+
+      <div className="detail-block" style={{ marginTop: 16 }}>
+        <h4>Available titles</h4>
+        {loading && <p className="cell-muted">Loading assignment titles…</p>}
+        {error && <p className="field__error">{error}</p>}
+        {!loading && !error && !(titles || []).length && <p className="cell-muted">No titles created yet.</p>}
+        {(titles || []).map((item) => (
+          <p className="detail-block__muted" key={item.id}>{item.title}</p>
+        ))}
+      </div>
+    </Modal>
+  );
+}
 
 function NewFieldWorkModal({ open, onClose, onCreated }) {
   const toast = useToast();
+  const { user } = useAuth();
+  const { reference, refreshReference } = useAppData();
   const [form, setForm] = useState({
-    title: '',
+    user_id: '',
+    assignment_title_id: '',
     destination: '',
     work_date: todayISO(),
     start_time: '',
     expected_end_time: '',
     description: '',
   });
-  const [location, setLocation] = useState(EMPTY_LOCATION);
   const [photos, setPhotos] = useState([]);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -51,14 +116,14 @@ function NewFieldWorkModal({ open, onClose, onCreated }) {
   useEffect(() => {
     if (!open) return;
     setForm({
-      title: '',
+      user_id: '',
+      assignment_title_id: '',
       destination: '',
       work_date: todayISO(),
       start_time: '',
       expected_end_time: '',
       description: '',
     });
-    setLocation(EMPTY_LOCATION);
     setPhotos([]);
     setErrors({});
   }, [open]);
@@ -69,11 +134,10 @@ function NewFieldWorkModal({ open, onClose, onCreated }) {
     event.preventDefault();
     const nextErrors = {};
     if (!form.start_time || !form.expected_end_time) nextErrors.expected_end_time = 'Select a start and expected end time.';
+    if (user?.level !== 'staff' && !form.user_id) nextErrors.user_id = 'Select the staff member assigned to this field work.';
+    if (user?.level !== 'staff' && !form.assignment_title_id) nextErrors.assignment_title_id = 'Select an assignment title.';
     if (form.start_time && form.expected_end_time && form.expected_end_time <= form.start_time) {
       nextErrors.expected_end_time = 'The end time must be after the start time.';
-    }
-    if (location.latitude === '' || location.longitude === '') {
-      nextErrors.location = 'Capture the destination GPS location before submitting.';
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
@@ -84,18 +148,17 @@ function NewFieldWorkModal({ open, onClose, onCreated }) {
       Object.entries(form).forEach(([key, value]) => {
         if (value !== '' && value !== null) payload.append(key, value);
       });
-      payload.append('latitude', String(location.latitude));
-      payload.append('longitude', String(location.longitude));
-      if (location.accuracy !== null && location.accuracy !== '') payload.append('accuracy', String(location.accuracy));
-      if (location.address) payload.append('location_address', location.address);
       photos.forEach((photo) => payload.append('photos[]', photo));
 
       const response = await api.post('/field-work', payload);
-      toast.success(response.message || 'Field work request submitted.');
+      await refreshReference(true);
+      toast.success(response.message || (user?.level === 'staff'
+        ? 'Field work request submitted.'
+        : 'Field work request sent to staff.'));
       onCreated?.(response.data);
       onClose();
     } catch (error) {
-      setErrors({ ...getValidationErrors(error), location: error.response?.data?.errors?.latitude?.[0] });
+      setErrors(getValidationErrors(error));
       toast.error(getErrorMessage(error));
     } finally {
       setSaving(false);
@@ -107,8 +170,10 @@ function NewFieldWorkModal({ open, onClose, onCreated }) {
       open={open}
       onClose={onClose}
       eyebrow="Field work"
-      title="File a field work request"
-      subtitle="Off-site assignments are reviewed by your office or department manager."
+      title={user?.level === 'staff' ? 'File a field work request' : 'Send field work request'}
+      subtitle={user?.level === 'staff'
+        ? 'Off-site assignments are reviewed by your office or department manager.'
+        : 'Select a staff member and send an off-site assignment for confirmation.'}
       icon="map-pin"
       size="lg"
       dismissible={!saving}
@@ -119,20 +184,57 @@ function NewFieldWorkModal({ open, onClose, onCreated }) {
           </button>
           <button type="submit" form="field-work-form" className="btn btn--primary" disabled={saving}>
             {saving ? <Spinner size="sm" /> : <Icon name="check" size={16} />}
-            {saving ? 'Submitting…' : 'Submit request'}
+            {saving ? 'Sending…' : user?.level === 'staff' ? 'Submit request' : 'Send request'}
           </button>
         </>
       }
     >
       <form id="field-work-form" className="form-grid" onSubmit={submit}>
-        <Field label="Assignment title" required error={errors.title} span>
-          <TextInput
-            value={form.title}
-            onChange={set('title')}
-            placeholder="e.g. Client site installation — BGC"
-            maxLength={150}
+        {user?.level !== 'staff' && (
+          <Field
+            label={user?.level === 'department' ? 'Assign to department staff' : 'Assign to staff'}
             required
-          />
+            error={errors.user_id}
+            hint={user?.level === 'department' ? 'Only active staff assigned to your department can be selected.' : undefined}
+            span
+          >
+            <SelectInput
+              value={form.user_id}
+              onChange={(event) => setForm((current) => ({
+                ...current,
+                user_id: event.target.value,
+                assignment_title_id: '',
+              }))}
+              placeholder="Select staff member"
+              required
+            >
+              {(reference.staff || []).map((staff) => (
+                <option value={staff.id} key={staff.id}>
+                  {staff.name}{staff.employee_code ? ` · ${staff.employee_code}` : ''}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        )}
+        <Field label="Assignment title" required error={errors.assignment_title_id} span>
+          <SelectInput
+            value={form.assignment_title_id}
+            onChange={set('assignment_title_id')}
+            placeholder="Select an assignment title"
+            required
+          >
+            {(reference.assignment_titles || [])
+              .filter((item) => {
+                if (user?.level === 'admin') {
+                  const selectedStaff = reference.staff.find((staff) => String(staff.id) === form.user_id);
+                  return selectedStaff && Number(item.department_id) === Number(selectedStaff.department_id);
+                }
+                return Number(item.department_id) === Number(user?.department_id);
+              })
+              .map((item) => (
+                <option value={item.id} key={item.id}>{item.title}</option>
+              ))}
+          </SelectInput>
         </Field>
         <Field label="Destination" required error={errors.destination} span>
           <TextInput
@@ -170,19 +272,6 @@ function NewFieldWorkModal({ open, onClose, onCreated }) {
         </Field>
 
         <div className="field field--span">
-          <span className="field__label">
-            Destination GPS location <span className="field__required">*</span>
-          </span>
-          <LocationCapture value={location} onChange={setLocation} label="Field work location" />
-          {errors.location && (
-            <p className="field__error">
-              <Icon name="alert-circle" size={13} />
-              {errors.location}
-            </p>
-          )}
-        </div>
-
-        <div className="field field--span">
           <span className="field__label">Supporting photos</span>
           <PhotoUploader files={photos} onChange={setPhotos} />
         </div>
@@ -199,7 +288,7 @@ function Lightbox({ src, open, onClose }) {
   );
 }
 
-function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed }) {
+function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed, currentUserId }) {
   const toast = useToast();
   const [comment, setComment] = useState('');
   const [commentError, setCommentError] = useState(null);
@@ -236,7 +325,25 @@ function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed }) {
     }
   };
 
-  const location = request.latitude && request.longitude ? { latitude: request.latitude, longitude: request.longitude } : null;
+  const confirm = async () => {
+    setActionLoading('confirm');
+    setCommentError(null);
+    try {
+      const response = await api.put(`/field-work/${request.id}/confirm`);
+      toast.success(response.message || 'Field work assignment confirmed.');
+      onReviewed?.(response.data);
+      onClose();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const isAssignedRequest = Boolean(request.assigned_by);
+  const canConfirm = isAssignedRequest
+    && request.status === 'pending'
+    && request.user_id === currentUserId;
 
   return (
     <>
@@ -250,7 +357,12 @@ function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed }) {
         size="lg"
         dismissible={!actionLoading}
         footer={
-          request.status === 'pending' && canApprove ? (
+          canConfirm ? (
+            <button type="button" className="btn btn--primary" onClick={confirm} disabled={Boolean(actionLoading)}>
+              {actionLoading === 'confirm' ? <Spinner size="sm" /> : <Icon name="check" size={16} />}
+              Confirm assignment
+            </button>
+          ) : request.status === 'pending' && canApprove && !isAssignedRequest ? (
             <>
               <button type="button" className="btn btn--ghost" onClick={() => review('reject')} disabled={Boolean(actionLoading)}>
                 {actionLoading === 'reject' ? <Spinner size="sm" /> : <Icon name="x" size={16} />}
@@ -269,7 +381,7 @@ function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed }) {
         }
       >
         <div className="request-detail__person">
-          <Avatar name={request.user?.name || 'Staff'} size="lg" />
+          <Avatar name={request.user?.name || 'Staff'} src={request.user?.avatar_url} size="lg" />
           <div>
             <h3>{request.user?.name || 'Staff member'}</h3>
             <p>
@@ -297,9 +409,9 @@ function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed }) {
             <small>Submitted {formatDateTime(request.submitted_at || request.created_at)}</small>
           </div>
           <div className="detail-stat">
-            <span>Reviewer</span>
-            <strong>{request.reviewer?.name || 'Awaiting review'}</strong>
-            <small>{request.reviewed_at ? formatDateTime(request.reviewed_at) : 'Not reviewed yet'}</small>
+            <span>{request.assigned_by ? 'Assigned / confirmed' : 'Reviewer'}</span>
+            <strong>{request.assigned_by_user?.name ? `${request.assigned_by_user.name} · ${request.reviewer?.name || 'Awaiting staff confirmation'}` : (request.reviewer?.name || 'Awaiting review')}</strong>
+            <small>{request.reviewed_at ? formatDateTime(request.reviewed_at) : 'Awaiting confirmation'}</small>
           </div>
         </div>
 
@@ -309,7 +421,6 @@ function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed }) {
             <Icon name="map-pin" size={15} />
             {request.destination}
           </p>
-          {request.location_address && <p>{request.location_address}</p>}
         </div>
 
         {request.description && (
@@ -327,21 +438,6 @@ function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed }) {
         )}
 
         <div className="detail-grid">
-          <div className="detail-block">
-            <h4>Location evidence</h4>
-            {location ? (
-              <MiniMap
-                latitude={location.latitude}
-                longitude={location.longitude}
-                label={request.destination}
-                height={190}
-              />
-            ) : (
-              <p className="cell-muted">No GPS coordinates were captured.</p>
-            )}
-            {request.accuracy && <p className="detail-block__muted">Accuracy ±{Math.round(request.accuracy)}m</p>}
-          </div>
-
           <div className="detail-block">
             <h4>Approval trail</h4>
             {(request.approvals || []).length ? (
@@ -365,7 +461,7 @@ function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed }) {
               <p className="cell-muted">No review action has been recorded yet.</p>
             )}
 
-            {request.status === 'pending' && canApprove && (
+            {request.status === 'pending' && canApprove && !request.assigned_by && (
               <Field label="Review comment" hint="Required when rejecting. Optional when approving." error={commentError}>
                 <TextArea
                   rows={3}
@@ -405,8 +501,8 @@ function FieldWorkDetail({ request, open, onClose, canApprove, onReviewed }) {
 }
 
 export default function FieldWork() {
-  const { hasPermission } = useAuth();
-  const { reference } = useAppData();
+  const { user, hasPermission } = useAuth();
+  const { reference, refreshReference } = useAppData();
   const { query } = useHashRoute();
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
@@ -416,6 +512,7 @@ export default function FieldWork() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [titlesOpen, setTitlesOpen] = useState(false);
   const debouncedSearch = useDebounce(search);
 
   const url = `/field-work${buildQuery({
@@ -447,13 +544,23 @@ export default function FieldWork() {
       <PageHeader
         eyebrow="Field work"
         title="Off-site assignments"
-        description="File and review field work with destination evidence, schedules and approval trails."
+        description="File or assign field work and review schedules and approval trails."
         actions={
-          hasPermission('submit_field_work') ? (
-            <button type="button" className="btn btn--primary" onClick={() => setFormOpen(true)}>
-              <Icon name="plus" size={16} />
-              New field work
-            </button>
+          user?.level !== 'staff' ? (
+            <>
+              {user?.level === 'department' && (
+                <button type="button" className="btn btn--outline" onClick={() => setTitlesOpen(true)}>
+                  <Icon name="briefcase" size={16} />
+                  Assignment titles
+                </button>
+              )}
+              {hasPermission('submit_field_work') && (
+                <button type="button" className="btn btn--primary" onClick={() => setFormOpen(true)}>
+                  <Icon name="plus" size={16} />
+                  Assign field work
+                </button>
+              )}
+            </>
           ) : null
         }
         meta={
@@ -511,11 +618,13 @@ export default function FieldWork() {
           <EmptyState
             icon="map-pin"
             title="No field work requests"
-            description={status === 'pending' ? 'Everything is reviewed. New requests will appear here.' : 'Try adjusting the filters or create a new field work request.'}
+            description={status === 'pending'
+              ? 'Everything is reviewed. New assignments will appear here.'
+              : 'Try adjusting the filters or create a new field work assignment.'}
             action={
-              hasPermission('submit_field_work') ? (
+              (user?.level !== 'staff' && hasPermission('submit_field_work')) ? (
                 <button type="button" className="btn btn--primary btn--sm" onClick={() => setFormOpen(true)}>
-                  <Icon name="plus" size={15} /> New request
+                  <Icon name="plus" size={15} /> {user?.level === 'staff' ? 'New request' : 'Assign field work'}
                 </button>
               ) : null
             }
@@ -542,7 +651,7 @@ export default function FieldWork() {
                     <tr key={request.id}>
                       <td>
                         <div className="table-person">
-                          <Avatar name={request.user?.name || 'Staff'} size="xs" />
+                          <Avatar name={request.user?.name || 'Staff'} src={request.user?.avatar_url} size="xs" />
                           <div>
                             <strong>{request.user?.name || '—'}</strong>
                             <small>{request.user?.employee_code || request.office?.name || '—'}</small>
@@ -566,13 +675,7 @@ export default function FieldWork() {
                               {request.photos.length}
                             </span>
                           )}
-                          {request.latitude && (
-                            <span className="evidence-chip">
-                              <Icon name="map-pin" size={13} />
-                              GPS
-                            </span>
-                          )}
-                          {!request.photos?.length && !request.latitude && <span className="cell-muted">—</span>}
+                          {!request.photos?.length && <span className="cell-muted">—</span>}
                         </span>
                       </td>
                       <td>
@@ -594,7 +697,7 @@ export default function FieldWork() {
         )}
       </SectionCard>
 
-      {hasPermission('submit_field_work') && (
+      {(user?.level !== 'staff' && hasPermission('submit_field_work')) && (
         <NewFieldWorkModal
           open={formOpen}
           onClose={() => {
@@ -605,12 +708,21 @@ export default function FieldWork() {
         />
       )}
 
+      {user?.level === 'department' && (
+        <AssignmentTitlesModal
+          open={titlesOpen}
+          onClose={() => setTitlesOpen(false)}
+          onChanged={() => refreshReference(true)}
+        />
+      )}
+
       <FieldWorkDetail
         request={selected}
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
         canApprove={canApprove}
         onReviewed={() => refresh()}
+        currentUserId={user?.id}
       />
     </div>
   );
