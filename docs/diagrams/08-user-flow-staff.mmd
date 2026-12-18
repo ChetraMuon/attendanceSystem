@@ -1,0 +1,34 @@
+flowchart TD
+    A([Open AttendanceHub]) --> B["Sign in with email or username"]
+    B --> C{"Valid credentials<br/>and active account?"}
+    C -- "No" --> B
+    C -- "Yes" --> D["Staff dashboard"]
+
+    D --> E["Attendance"]
+    E --> F{"Authorized company IP<br/>or approved field work today?"}
+    F -- "No" --> G["Unauthorized network modal<br/>connect to office network"]
+    F -- "Yes" --> H{"Session status"}
+    H -- "No check-in" --> I["Check in - session 1<br/>late vs morning start + grace"]
+    H -- "Session 1 open" --> J["Check out - session 1<br/>compute worked minutes"]
+    H -- "Session 1 done" --> K["Check in - session 2<br/>late vs afternoon start + grace"]
+    H -- "Session 2 open" --> L["Check out - session 2"]
+    I --> M["Refresh today summary"]
+    J --> M
+    K --> M
+    L --> M
+    M --> N["View own attendance history"]
+
+    D --> O["Permission requests"]
+    O --> P["Submit request<br/>type, date, time range,<br/>reason, photos"]
+    P --> Q["Pending approval"]
+    Q --> R["Receive notification<br/>approved or rejected"]
+
+    D --> S["Field work"]
+    S --> T["View assigned field work"]
+    T --> U{"Assigned to me<br/>and pending?"}
+    U -- "Yes" --> V["Confirm assignment"]
+    U -- "No" --> W["View status only"]
+    V --> X["Approved<br/>IP exemption on work date"]
+
+    D --> Y["Notifications"]
+    D --> Z["Profile<br/>details, password, avatar"]

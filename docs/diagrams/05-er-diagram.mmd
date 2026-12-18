@@ -1,0 +1,245 @@
+erDiagram
+    DEPARTMENT ||--o{ OFFICE : contains
+    DEPARTMENT |o--o{ USER : employs
+    OFFICE |o--o{ USER : hosts
+    DEPARTMENT ||--o{ STAFF_POSITION : defines
+    STAFF_POSITION |o--o{ USER : assigned_to
+    USER ||--o| STAFF_PROFILE : has
+    USER ||--o{ USER_ROLE : receives
+    ROLE ||--o{ USER_ROLE : assigned
+    ROLE ||--o{ ROLE_PERMISSION : grants
+    PERMISSION ||--o{ ROLE_PERMISSION : included_in
+    USER ||--o{ USER_PERMISSION : overrides
+    PERMISSION ||--o{ USER_PERMISSION : granted_by
+    USER ||--o{ ATTENDANCE : checks
+    DEPARTMENT |o--o{ ATTENDANCE : scopes
+    OFFICE |o--o{ ATTENDANCE : scopes
+    DEPARTMENT |o--o{ COMPANY_IP_ADDRESS : owns
+    OFFICE |o--o{ COMPANY_IP_ADDRESS : owns
+    USER |o--o{ COMPANY_IP_ADDRESS : creates
+    USER ||--o{ PERMISSION_REQUEST : submits
+    DEPARTMENT |o--o{ PERMISSION_REQUEST : scopes
+    OFFICE |o--o{ PERMISSION_REQUEST : scopes
+    USER |o--o{ PERMISSION_REQUEST : reviews
+    PERMISSION_REQUEST ||--o{ PERMISSION_PHOTO : has
+    PERMISSION_REQUEST ||--o{ REQUEST_APPROVAL : logs
+    USER ||--o{ FIELD_WORK_REQUEST : assigned_to
+    USER |o--o{ FIELD_WORK_REQUEST : assigns
+    USER |o--o{ FIELD_WORK_REQUEST : reviews
+    DEPARTMENT |o--o{ FIELD_WORK_REQUEST : scopes
+    OFFICE |o--o{ FIELD_WORK_REQUEST : scopes
+    ASSIGNMENT_TITLE |o--o{ FIELD_WORK_REQUEST : classifies
+    DEPARTMENT ||--o{ ASSIGNMENT_TITLE : defines
+    USER |o--o{ ASSIGNMENT_TITLE : creates
+    FIELD_WORK_REQUEST ||--o{ FIELD_WORK_PHOTO : has
+    FIELD_WORK_REQUEST ||--o{ REQUEST_APPROVAL : logs
+    USER |o--o{ ACTIVITY_LOG : performs
+    USER ||--o{ NOTIFICATION : receives
+    USER ||--o{ PERSONAL_ACCESS_TOKEN : authenticates
+
+    DEPARTMENT {
+        bigint id PK
+        string name
+        string code UK
+        string email
+        string phone
+        text address
+        boolean is_active
+    }
+
+    OFFICE {
+        bigint id PK
+        bigint department_id FK
+        string name
+        string code UK
+        string city
+        string phone
+        time morning_start_time
+        time morning_end_time
+        time afternoon_start_time
+        time afternoon_end_time
+        boolean is_active
+    }
+
+    USER {
+        bigint id PK
+        string name
+        string email UK
+        string username UK
+        string level
+        bigint department_id FK
+        bigint office_id FK
+        bigint staff_position_id FK
+        string employee_code UK
+        string job_title
+        string avatar_path
+        boolean is_active
+    }
+
+    STAFF_PROFILE {
+        bigint id PK
+        bigint user_id FK
+        string employee_code UK
+        string designation
+        date date_of_birth
+        string gender
+        date join_date
+        string photo_path
+    }
+
+    STAFF_POSITION {
+        bigint id PK
+        bigint department_id FK
+        bigint created_by FK
+        string title
+        boolean is_active
+    }
+
+    ROLE {
+        bigint id PK
+        string name
+        string slug UK
+        string level
+        bigint department_id FK
+        boolean is_system
+    }
+
+    PERMISSION {
+        bigint id PK
+        string name
+        string slug UK
+        string group
+    }
+
+    USER_ROLE {
+        bigint id PK
+        bigint user_id FK
+        bigint role_id FK
+    }
+
+    ROLE_PERMISSION {
+        bigint id PK
+        bigint role_id FK
+        bigint permission_id FK
+    }
+
+    USER_PERMISSION {
+        bigint id PK
+        bigint user_id FK
+        bigint permission_id FK
+        boolean granted
+    }
+
+    ATTENDANCE {
+        bigint id PK
+        bigint user_id FK
+        bigint department_id FK
+        bigint office_id FK
+        date attendance_date
+        datetime check_in_at
+        datetime check_out_at
+        datetime check_in_at_2
+        datetime check_out_at_2
+        string status
+        int late_minutes
+        int worked_minutes
+    }
+
+    COMPANY_IP_ADDRESS {
+        bigint id PK
+        string label
+        string ip_address
+        bigint office_id FK
+        bigint department_id FK
+        bigint created_by FK
+        boolean is_active
+    }
+
+    PERMISSION_REQUEST {
+        bigint id PK
+        bigint user_id FK
+        bigint department_id FK
+        bigint office_id FK
+        string type
+        date request_date
+        time start_time
+        time end_time
+        string reason
+        string status
+        bigint reviewed_by FK
+        datetime reviewed_at
+    }
+
+    PERMISSION_PHOTO {
+        bigint id PK
+        bigint permission_request_id FK
+        string path
+        string mime_type
+        bigint size
+    }
+
+    FIELD_WORK_REQUEST {
+        bigint id PK
+        bigint user_id FK
+        bigint department_id FK
+        bigint office_id FK
+        bigint assignment_title_id FK
+        string title
+        string destination
+        date work_date
+        string status
+        bigint assigned_by FK
+        bigint reviewed_by FK
+    }
+
+    FIELD_WORK_PHOTO {
+        bigint id PK
+        bigint field_work_request_id FK
+        string path
+        string mime_type
+        bigint size
+    }
+
+    ASSIGNMENT_TITLE {
+        bigint id PK
+        bigint department_id FK
+        bigint created_by FK
+        string title
+        boolean is_active
+    }
+
+    REQUEST_APPROVAL {
+        bigint id PK
+        string requestable_type
+        bigint requestable_id
+        bigint approver_id FK
+        string action
+        text comment
+    }
+
+    ACTIVITY_LOG {
+        bigint id PK
+        bigint user_id FK
+        string action
+        string description
+        string subject_type
+        bigint subject_id
+        string ip_address
+    }
+
+    NOTIFICATION {
+        uuid id PK
+        string notifiable_type
+        bigint notifiable_id
+        string type
+        datetime read_at
+    }
+
+    PERSONAL_ACCESS_TOKEN {
+        bigint id PK
+        string tokenable_type
+        bigint tokenable_id
+        string name
+        string token UK
+        datetime expires_at
+    }

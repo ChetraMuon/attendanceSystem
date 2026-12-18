@@ -1,0 +1,106 @@
+flowchart LR
+    Visitor((Visitor))
+    Staff((Staff))
+    OfficeMgr((Office Manager))
+    DeptMgr((Department Manager))
+    Admin((Administrator))
+
+    subgraph System["AttendanceHub system"]
+        subgraph Access["Access"]
+            UC01([Sign in])
+            UC02([View dashboard])
+            UC21([Manage profile and avatar])
+        end
+
+        subgraph Att["Attendance"]
+            UC03([Check in / check out])
+            UC04([View attendance history])
+        end
+
+        subgraph Req["Requests"]
+            UC05([Submit permission request])
+            UC06([View permission requests])
+            UC07([Approve / reject requests])
+            UC08([Confirm field work])
+            UC09([Assign field work])
+            UC10([View field work])
+        end
+
+        subgraph Org["Organization"]
+            UC11([Manage staff accounts])
+            UC12([Manage offices])
+            UC13([Manage departments])
+            UC14([Manage department users])
+            UC15([Manage office users])
+        end
+
+        subgraph AdminArea["Administration"]
+            UC16([Manage roles and permissions])
+            UC17([Manage company IPs])
+            UC18([View reports])
+            UC19([Export PDF / Excel])
+            UC20([View activity logs])
+        end
+    end
+
+    Visitor --> UC01
+
+    Staff --> UC01
+    Staff --> UC02
+    Staff --> UC03
+    Staff --> UC04
+    Staff --> UC05
+    Staff --> UC06
+    Staff --> UC08
+    Staff --> UC10
+    Staff --> UC21
+
+    OfficeMgr --> UC01
+    OfficeMgr --> UC02
+    OfficeMgr --> UC03
+    OfficeMgr --> UC04
+    OfficeMgr --> UC05
+    OfficeMgr --> UC06
+    OfficeMgr --> UC07
+    OfficeMgr --> UC09
+    OfficeMgr --> UC10
+    OfficeMgr --> UC11
+    OfficeMgr --> UC18
+    OfficeMgr --> UC19
+    OfficeMgr --> UC21
+
+    DeptMgr --> UC01
+    DeptMgr --> UC02
+    DeptMgr --> UC03
+    DeptMgr --> UC04
+    DeptMgr --> UC05
+    DeptMgr --> UC06
+    DeptMgr --> UC07
+    DeptMgr --> UC09
+    DeptMgr --> UC10
+    DeptMgr --> UC11
+    DeptMgr --> UC12
+    DeptMgr --> UC15
+    DeptMgr --> UC16
+    DeptMgr --> UC18
+    DeptMgr --> UC19
+    DeptMgr --> UC21
+
+    Admin --> UC01
+    Admin --> UC02
+    Admin --> UC05
+    Admin --> UC06
+    Admin --> UC07
+    Admin --> UC09
+    Admin --> UC10
+    Admin --> UC11
+    Admin --> UC12
+    Admin --> UC13
+    Admin --> UC14
+    Admin --> UC15
+    Admin --> UC16
+    Admin --> UC17
+    Admin --> UC18
+    Admin --> UC19
+    Admin --> UC20
+    Admin --> UC21

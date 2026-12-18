@@ -1,0 +1,40 @@
+flowchart TD
+    A([Open AttendanceHub]) --> B["Sign in with email or username"]
+    B --> C{"Valid credentials<br/>and active account?"}
+    C -- "No" --> B
+    C -- "Yes" --> D["Office officer dashboard"]
+
+    D --> E["Staff management"]
+    E --> E1["Add staff<br/>name, email, position, office"]
+    E --> E2["Edit staff details"]
+    E --> E3["Reset password"]
+    E --> E4["Activate / deactivate account"]
+
+    D --> F["Attendance oversight"]
+    F --> F1["View today's attendance"]
+    F --> F2["Filter history by date,<br/>staff and status"]
+    F --> F3["Review present, late,<br/>absent and field work"]
+
+    D --> G["Permission requests"]
+    G --> G1["Open request<br/>review reason and photos"]
+    G1 --> G2{"Decision"}
+    G2 -- "Approve" --> G3["Approved<br/>requester notified"]
+    G2 -- "Reject" --> G4["Rejected with comment<br/>requester notified"]
+
+    D --> H["Field work"]
+    H --> H1["Assign field work<br/>staff, assignment title,<br/>destination, date, time, photos"]
+    H1 --> H2["Staff notified"]
+    H2 --> H3{"Staff confirms?"}
+    H3 -- "Yes" --> H4["Approved"]
+    H3 -- "Not yet" --> H5["Officer approves or rejects"]
+    H5 -- "Approve" --> H4
+    H5 -- "Reject" --> H6["Rejected with comment"]
+
+    D --> I["Reports"]
+    I --> I1["Daily, monthly, yearly<br/>and staff reports"]
+    I1 --> I2["Export PDF or Excel"]
+
+    D --> J["My attendance<br/>check in/out with IP rules"]
+    D --> K["Notifications"]
+    D --> L["Profile and avatar"]
+    D --> M["Submit own permission request"]

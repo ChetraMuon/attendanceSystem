@@ -1,0 +1,19 @@
+flowchart TD
+    A([Open Attendance page]) --> B["GET /api/attendance/status"]
+    B --> C{"Authorized company IP<br/>or approved field work today?"}
+    C -- "No" --> D["Show unauthorized-network modal"]
+    D --> E["Connect to office network<br/>or contact administrator"]
+    C -- "Yes" --> F{"Any check-in today?"}
+    F -- "No" --> G["POST /api/attendance/check-in<br/>session 1"]
+    G --> H["Server records real client IP<br/>late minutes vs morning start + grace"]
+    H --> N["Refresh today summary"]
+    F -- "Yes" --> J{"Session 1 checked out?"}
+    J -- "No" --> K["POST /api/attendance/check-out<br/>session 1, compute worked minutes"]
+    K --> N
+    J -- "Yes" --> L{"Session 2 checked in?"}
+    L -- "No" --> M["POST /api/attendance/check-in<br/>session 2"]
+    M --> M2["Late minutes vs afternoon start + grace"]
+    M2 --> N
+    L -- "Yes" --> O["POST /api/attendance/check-out<br/>session 2"]
+    O --> N
+    N --> P["View history and reports<br/>permission: view_attendance"]

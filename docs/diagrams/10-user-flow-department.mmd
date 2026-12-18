@@ -1,0 +1,41 @@
+flowchart TD
+    A([Open AttendanceHub]) --> B["Sign in with email or username"]
+    B --> C{"Valid credentials<br/>and active account?"}
+    C -- "No" --> B
+    C -- "Yes" --> D["Department dashboard"]
+
+    D --> E["Office management"]
+    E --> E1["Create office<br/>morning and afternoon schedules"]
+    E --> E2["Edit office details and schedule"]
+    E --> E3["Activate / deactivate office"]
+
+    D --> F["Office user management"]
+    F --> F1["Create office-level account"]
+    F --> F2["Edit, reset password,<br/>toggle active"]
+
+    D --> G["Staff management"]
+    G --> G1["Add staff<br/>position, office, details"]
+    G --> G2["Edit, reset password,<br/>toggle active"]
+
+    D --> H["Roles and permissions"]
+    H --> H1["Create custom role"]
+    H --> H2["Sync role permissions"]
+
+    D --> I["Attendance oversight"]
+    I --> I1["View department attendance"]
+    I1 --> I2["Filter by office, staff, date"]
+    I1 --> I3["Reports and exports"]
+
+    D --> J["Permission requests"]
+    J --> J1["Review evidence"]
+    J1 --> J2{"Decision"}
+    J2 -- "Approve" --> J3["Approved<br/>requester notified"]
+    J2 -- "Reject" --> J4["Rejected with comment<br/>requester notified"]
+
+    D --> K["Field work"]
+    K --> K1["Assign to staff<br/>title, destination, date, photos"]
+    K --> K2["Approve or reject"]
+
+    D --> L["Notifications"]
+    D --> M["Profile and avatar"]
+    D --> N["Submit own permission request"]

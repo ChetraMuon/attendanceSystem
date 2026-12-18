@@ -472,8 +472,6 @@ Marks one notification as read. Returns the updated notification.
   "code": "HQ-MAIN",
   "address": "100 Ayala Avenue",
   "city": "Makati City",
-  "latitude": 14.5547,
-  "longitude": 121.0244,
   "phone": "+63 2 8555 0101",
   "email": "main@attendance.test",
   "morning_start_time": "08:00",
@@ -484,7 +482,7 @@ Marks one notification as read. Returns the updated notification.
 }
 ```
 
-`morning_start_time`, `morning_end_time`, `afternoon_start_time`, and `afternoon_end_time` use `HH:MM`. The morning end must be after the morning start; the afternoon start must be at or after the morning end; and the afternoon end must be after the afternoon start. The legacy `work_start_time` / `work_end_time` fields remain in responses and mirror the morning start and afternoon end. `latitude`/`longitude` are optional but recommended for maps. Department users can only manage offices inside their own department.
+`morning_start_time`, `morning_end_time`, `afternoon_start_time`, and `afternoon_end_time` use `HH:MM`. The morning end must be after the morning start; the afternoon start must be at or after the morning end; and the afternoon end must be after the afternoon start. The legacy `work_start_time` / `work_end_time` fields remain in responses and mirror the morning start and afternoon end. Department users can only manage offices inside their own department.
 
 ---
 
@@ -515,6 +513,14 @@ Department managers can create department-specific position choices:
 ```
 
 The position appears in `/reference-data` as `staff_positions` and can be assigned to staff with the nullable `staff_position_id` field. A position must belong to the staff member's department.
+
+Only department-level manager accounts can create staff positions or field-work assignment titles, and both are scoped to the manager's department:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/assignment-titles` | List active assignment titles in scope (all authenticated users; admin sees all) |
+| `POST` | `/assignment-titles` | Create a department field-work assignment title: `{ "title": "Client visit" }` |
+| `DELETE` | `/assignment-titles/{assignmentTitle}` | Remove an assignment title from the manager's department |
 
 **Create body:**
 
@@ -726,7 +732,7 @@ Any authenticated user. Returns today's record plus network and session state.
 
 ### `POST /attendance/check-in`
 
-Staff only. Requires an active office and either an authorized client IP or a same-day, approved department field-work assignment created by a department-level manager for the staff member's department. The field-work exception does not change or hide the recorded client IP.
+Staff and Office Head/Officer accounts. Requires an active office and either an authorized client IP or a same-day, approved department field-work assignment created by a department-level manager for the staff member's department. The field-work exception does not change or hide the recorded client IP.
 
 | Field | Rules |
 | --- | --- |
@@ -747,7 +753,7 @@ Possible errors:
 
 | Status | Message |
 | --- | --- |
-| `403` | Not a staff account / unauthorized network without an eligible field-work assignment |
+| `403` | Not a staff or office-level account / unauthorized network without an eligible field-work assignment |
 | `409` | Both sessions already completed |
 | `422` | Account is not assigned to an active office |
 
@@ -836,9 +842,6 @@ Staff automatically see only their own requests.
 | `end_time` | required, after `start_time` |
 | `reason` | required, max 255 |
 | `description` | optional, max 2000 |
-| `latitude`, `longitude` | required |
-| `accuracy` | optional |
-| `location_address` | optional, max 255 |
 | `photos[]` | optional, up to 3 images: jpg/jpeg/png/webp, 5 MB each |
 
 ```bash
@@ -851,9 +854,6 @@ curl -X POST http://localhost:8080/api/permission-requests \
   -F "end_time=15:30" \
   -F "reason=Bank appointment" \
   -F "description=Housing loan documents." \
-  -F "latitude=14.5547" \
-  -F "longitude=121.0244" \
-  -F "location_address=HQ Main Office" \
   -F "photos[]=@evidence.jpg"
 ```
 
@@ -886,10 +886,6 @@ Returns `201` with the created request, its `photos` (metadata) and empty `appro
   "reason": "Bank appointment",
   "description": "...",
   "status": "pending",
-  "latitude": 14.5547,
-  "longitude": 121.0244,
-  "accuracy": 10,
-  "location_address": "HQ Main Office",
   "submitted_at": "...",
   "reviewed_at": null,
   "review_comment": null,
@@ -911,48 +907,55 @@ Returns `201` with the created request, its `photos` (metadata) and empty `appro
 | `POST` | `/field-work` | `submit_field_work` |
 | `GET` | `/field-work/{id}` | `view_field_work` |
 | `GET` | `/field-work/{id}/photos/{photo}` | `view_field_work` |
+| `PUT` | `/field-work/{id}/confirm` | Authenticated assignee only |
 | `PUT` | `/field-work/{id}/approve` | `approve_field_work` |
 | `PUT` | `/field-work/{id}/reject` | `approve_field_work` |
 
-**List query:** same filter family as permission requests (`search`, `status`, `date_from`, `date_to`, `user_id`, `office_id`, `department_id`, `per_page`).
+**List query:** same filter family as permission requests (`search`, `status`, `date_from`, `date_to`, `user_id`, `office_id`, `department_id`, `per_page`). Staff see only assignments to themselves; office users see their office; department users see their department; admins see all.
 
-### Create (multipart)
+### Create / assign (multipart)
+
+Managers with `submit_field_work` (seeded for Office Manager, Department Manager, and Super Admin) assign field work to active staff in their scope. Staff accounts cannot create field-work assignments.
 
 | Field | Rules |
 | --- | --- |
-| `title` | required, max 150 |
+| `user_id` | required for non-staff; active staff account in the caller's scope |
+| `assignment_title_id` | required; active assignment title belonging to the assignee's department |
+| `title` | optional, max 150; the assignment title text is copied to the request |
 | `destination` | required, max 255 |
 | `work_date` | required, today or later |
 | `start_time` | required, `HH:MM` |
 | `expected_end_time` | required, after `start_time` |
 | `description` | optional, max 2000 |
-| `latitude`, `longitude` | required |
-| `accuracy`, `location_address` | optional |
-| `photos[]` | optional, up to 3 images, 5 MB each |
+| `photos[]` | optional, up to 3 images: jpg/jpeg/png/webp, 5 MB each |
 
-Approve/reject use the same comment body as permission requests.
+The assignment starts as `pending` with `assigned_by` set to the manager and `submitted_at` set; the assignee is notified to confirm. Only the assigned staff member can call `/confirm` while the assignment is `pending` and `assigned_by` is set. Confirmation sets `status=approved`, records the staff member as reviewer, inserts an approval row, notifies the manager, and writes an activity log. Managers with `approve_field_work` in the same scope can approve or reject pending assignments. Approve/reject use the same optional `comment` body as permission requests. An approved assignment created by a department-level manager in the staff member's department grants an attendance IP exemption on `work_date`.
 
 **Field work object:**
 
 ```json
 {
   "id": 8,
+  "user_id": 24,
+  "department_id": 1,
+  "office_id": 1,
+  "assignment_title_id": 2,
   "title": "Client onboarding visit",
-  "destination": "Client site · BGC Corporate Center, Taguig",
+  "destination": "BGC Corporate Center, Taguig",
   "work_date": "2026-12-15",
   "start_time": "09:00:00",
   "expected_end_time": "12:00:00",
   "description": "...",
   "status": "approved",
-  "latitude": 14.5532,
-  "longitude": 121.0475,
-  "accuracy": 9,
-  "location_address": "BGC Corporate Center",
+  "assigned_by": 3,
   "submitted_at": "...",
   "reviewed_at": "...",
-  "review_comment": "Approved.",
+  "review_comment": null,
   "user": {},
   "reviewer": {},
+  "assigned_by_user": {},
+  "department": {},
+  "office": {},
   "photos": [],
   "approvals": []
 }
@@ -1111,7 +1114,7 @@ curl -s -X POST "$BASE/attendance/check-in" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Accept: application/json" \
   -H "Content-Type: application/json" \
-  -d '{"latitude":14.5547,"longitude":121.0244,"accuracy":12.5,"address":"HQ Main Office"}' | jq
+  -d '{}' | jq
 
 # 4. Submit a permission request with photo evidence
 curl -s -X POST "$BASE/permission-requests" \
@@ -1122,8 +1125,6 @@ curl -s -X POST "$BASE/permission-requests" \
   -F "start_time=13:00" \
   -F "end_time=15:30" \
   -F "reason=Bank appointment" \
-  -F "latitude=14.5547" \
-  -F "longitude=121.0244" \
   -F "photos[]=@evidence.jpg" | jq
 
 # 5. History
@@ -1201,8 +1202,6 @@ curl -L -o report.pdf \
   "code": "HQ-MAIN",
   "address": "100 Ayala Avenue",
   "city": "Makati City",
-  "latitude": 14.5547,
-  "longitude": 121.0244,
   "phone": "+63 2 8555 0101",
   "email": "main@attendance.test",
   "work_start_time": "08:00:00",

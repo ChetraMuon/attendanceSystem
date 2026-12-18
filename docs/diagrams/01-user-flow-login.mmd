@@ -1,0 +1,43 @@
+flowchart TD
+    Start([Visitor opens AttendanceHub]) --> Login["Sign in with email or username"]
+    Login --> Auth{"Credentials valid<br/>and account active?"}
+    Auth -- "No" --> Login
+    Auth -- "Yes" --> Token["Sanctum bearer token stored<br/>in browser localStorage"]
+    Token --> Dashboard["Role-based dashboard"]
+    Dashboard --> Role{"User level"}
+    Role -- "staff" --> Staff["Staff workspace"]
+    Role -- "office" --> Office["Office manager workspace"]
+    Role -- "department" --> Dept["Department manager workspace"]
+    Role -- "admin" --> Admin["Administrator workspace"]
+
+    Staff --> S1["Check in / check out"]
+    Staff --> S2["Submit permission request"]
+    Staff --> S3["View own attendance"]
+    Staff --> S4["Confirm assigned field work"]
+    Staff --> S5["Update profile and avatar"]
+
+    Office --> O1["Manage staff accounts"]
+    Office --> O2["Review attendance"]
+    Office --> O3["Approve permission requests"]
+    Office --> O4["Assign and review field work"]
+    Office --> O5["View and export reports"]
+
+    Dept --> D1["Manage offices and office users"]
+    Dept --> D2["Manage staff accounts"]
+    Dept --> D3["Approve permission requests"]
+    Dept --> D4["Assign and review field work"]
+    Dept --> D5["Manage roles and permissions"]
+    Dept --> D6["View and export reports"]
+
+    Admin --> A1["Manage departments and offices"]
+    Admin --> A2["Manage all user levels"]
+    Admin --> A3["Manage roles and permissions"]
+    Admin --> A4["Manage company IPs"]
+    Admin --> A5["View activity logs"]
+    Admin --> A6["View and export reports"]
+
+    S1 --> Done([Attendance, requests and audit data])
+    S2 --> Done
+    O3 --> Done
+    D3 --> Done
+    A5 --> Done

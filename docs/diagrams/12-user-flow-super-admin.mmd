@@ -1,0 +1,75 @@
+flowchart TD
+    A([Open AttendanceHub]) --> B["Sign in with email or username"]
+    B --> C{"Valid credentials<br/>and active account?"}
+    C -- "No" --> B
+    C -- "Yes" --> D["Super Admin dashboard<br/>organization-wide KPIs and charts"]
+
+    subgraph ORG["Organization setup"]
+        E["Organization setup"]
+        E --> E1["Departments"]
+        E1 --> E2["Create / edit / deactivate / delete"]
+        E --> E3["Offices"]
+        E3 --> E4["Create / edit / delete office"]
+        E4 --> E5["Set morning and afternoon schedules"]
+        E5 --> E6["Assign office to department"]
+    end
+
+    subgraph ACCESS["People and access"]
+        F["People and access"]
+        F --> F1["Department users"]
+        F1 --> F2["Create / edit / reset password / toggle active"]
+        F --> F3["Office users"]
+        F3 --> F4["Create / edit / reset password / toggle active"]
+        F --> F5["Staff accounts"]
+        F5 --> F6["Create / edit / reset password / toggle active"]
+        F --> F7["Staff positions"]
+        F7 --> F8["Create position per department"]
+        F --> F9["Assignment titles"]
+        F9 --> F10["Create field-work title per department"]
+        F --> F11["Roles and permissions"]
+        F11 --> F12["Create role / sync permissions"]
+    end
+
+    subgraph ATT["Attendance and requests"]
+        G["Attendance and requests"]
+        G --> G1["Attendance overview"]
+        G1 --> G2["Today / history / filters"]
+        G --> G3["Permission requests"]
+        G3 --> G4["Review evidence"]
+        G4 --> G5{"Decision"}
+        G5 -- "Approve" --> G6["Approved + notify requester"]
+        G5 -- "Reject" --> G7["Rejected + comment + notify"]
+        G --> G8["Field work"]
+        G8 --> G9["Assign to staff"]
+        G8 --> G10["Approve or reject"]
+    end
+
+    subgraph REP["Reports and exports"]
+        H["Reports and exports"]
+        H --> H1["Daily / monthly / yearly / staff reports"]
+        H1 --> H2["Export PDF or Excel"]
+    end
+
+    subgraph SEC["Security and audit"]
+        I["Security and audit"]
+        I --> I1["Company IPs"]
+        I1 --> I2["Add / edit / delete exact IP or CIDR"]
+        I2 --> I3["Scope to office or department"]
+        I --> I4["Activity logs"]
+        I4 --> I5["Filter by action, user and date"]
+    end
+
+    subgraph SELF["Self-service"]
+        J["Self-service"]
+        J --> J1["Notifications"]
+        J --> J2["Profile and avatar"]
+        J --> J3["Change password"]
+        J --> J4["Submit own permission request"]
+    end
+
+    D --> E
+    D --> F
+    D --> G
+    D --> H
+    D --> I
+    D --> J

@@ -1,0 +1,25 @@
+flowchart TD
+    subgraph PR["Permission request"]
+        P1([Staff opens Permission Requests]) --> P2["Fill type, date, time range,<br/>reason, description, photos"]
+        P2 --> P3["Status: pending"]
+        P3 --> P4["Notify office or department approvers"]
+        P4 --> P5{"Approver decision"}
+        P5 -- "Approve" --> P6["Status: approved"]
+        P5 -- "Reject" --> P7["Status: rejected<br/>with review comment"]
+        P6 --> P8["Notify requester<br/>write activity log"]
+        P7 --> P8
+    end
+
+    subgraph FW["Field work"]
+        F1([Manager opens Field Work]) --> F2["Select staff, assignment title,<br/>destination, date, time, photos"]
+        F2 --> F3["Status: pending"]
+        F3 --> F4["Notify assigned staff"]
+        F4 --> F5{"Assigned staff confirms?"}
+        F5 -- "Yes" --> F6["Status: approved"]
+        F5 -- "Not yet" --> F7["Manager approves or rejects"]
+        F7 -- "Approve" --> F6
+        F7 -- "Reject" --> F8["Status: rejected<br/>with review comment"]
+        F6 --> F9["IP exemption for attendance<br/>on the work date"]
+        F6 --> F10["Notify staff<br/>write activity log"]
+        F8 --> F10
+    end

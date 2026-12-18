@@ -40,7 +40,7 @@ The interface uses the brand palette **primary `#0c8442`** and **secondary `#01a
 | Attendance check-in / check-out | — | — | — | ✅ |
 | View attendance history | All | Department | Office | Own |
 | Review permission requests | ✅ | Department | Office | Submit own |
-| Review field-work requests | ✅ | Department | Office | Submit own |
+| Field work (assign, confirm, review) | ✅ | Own department | Own office | Confirm assigned |
 | Attendance reports and analytics | All | Department | Office | — |
 | PDF / Excel exports | ✅ | Department | Office | — |
 | Roles and permission editor | ✅ | Scoped | — | — |
@@ -69,7 +69,7 @@ Scope is enforced **on the server** for every list, detail, report, approval, an
 - Framework7 7 components and CSS
 - Axios API client with token interceptors
 - Hash-based routing
-- Custom SVG charts and Leaflet maps
+- Custom SVG charts
 - Responsive layout for desktop, tablet, and mobile
 
 **Infrastructure**
@@ -286,10 +286,12 @@ Blocked response example:
 
 ### Approval workflow
 
-- Permission requests and field-work requests start as `pending`.
-- Office/department/admin users with `approve_*` permissions approve or reject with an optional comment.
-- Every decision creates a `request_approvals` row, notifies the submitter, and writes an activity-log entry.
+- Permission requests start as `pending`; office/department/admin approvers in scope can approve or reject with an optional comment.
+- Field work is assigned by managers to active staff in their scope using a department assignment title. The assigned staff member confirms the assignment; managers can also approve or reject it. Staff cannot create new field-work assignments.
+- An approved field-work assignment created by a department-level manager in the staff member's department grants an attendance IP exemption on the work date.
+- Every decision creates a `request_approvals` row, notifies the relevant user, and writes an activity-log entry.
 - Department users see only their department; office users see only their office.
+- Cancellation/withdrawal and attendance edit endpoints are not exposed in the MVP; pending records are resolved by an approver.
 
 ---
 
@@ -492,7 +494,7 @@ Point the dev server at the API with `VITE_API_BASE_URL=http://localhost:8080/ap
 | Login returns 422 | Check email/username and password; demo password is `Password@123`. |
 | Login returns 429 | Rate limit hit; wait a minute or restart the backend container. |
 | “Check-in blocked by network” | Your current egress IP is not in the allow-list. Add it under **Company IPs** as admin, or connect to the office network. The dialog shows the detected IP. |
-| Check-in works in browser but not on phone | The phone must be on an allowed network (office Wi-Fi/VPN). Location permission must also be granted. |
+| Check-in works in browser but not on phone | The phone must be on an allowed company network (office Wi-Fi/VPN), or have an approved department field-work assignment for today. Location permission is not used. |
 | Photos return 401/403 | The SPA must send the bearer token; direct browser URLs are intentionally denied. |
 | Reports empty | Check the selected range and scope; staff accounts cannot access reports by design. |
 | Port already in use | Change `APP_PORT`, `MYSQL_PORT`, or `PHPMYADMIN_PORT` in `.env` and restart. |
@@ -514,7 +516,7 @@ The following flows were exercised end-to-end during development:
 - Login/`/me`/logout and inactive-account rejection
 - Staff check-in, check-out, duplicate-session handling, and unauthorized-IP blocking with the alert dialog
 - Department/office scoping for staff, attendance, requests, and reports
-- Permission and field-work submission with photos, approval, notification, and photo streaming
+- Permission request submission and manager-assigned field work with photos, staff confirmation/approval, notifications, and photo streaming
 - Profile photo upload/removal and avatar rendering across staff, attendance, requests, reports, and logs
 - Admin CRUD for departments, offices, company IPs, custom roles, and users
 - Attendance summary, PDF (`%PDF`) and Excel (`PK`) exports

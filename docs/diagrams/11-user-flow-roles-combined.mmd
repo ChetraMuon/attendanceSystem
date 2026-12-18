@@ -1,0 +1,80 @@
+flowchart TD
+    A([Open AttendanceHub]) --> B["Sign in with email or username"]
+    B --> C{"Valid credentials<br/>and active account?"}
+    C -- "No" --> B
+    C -- "Yes" --> D["Role-based dashboard"]
+    D --> R{"User level"}
+
+    subgraph Staff["Staff flow"]
+        S0["Staff dashboard"]
+        S0 --> S1["Attendance"]
+        S1 --> S2{"Authorized company IP<br/>or approved field work?"}
+        S2 -- "No" --> S3["Unauthorized network modal"]
+        S2 -- "Yes" --> S4{"Session status"}
+        S4 -- "No check-in" --> S5["Check in session 1<br/>morning late rule"]
+        S4 -- "Session 1 open" --> S6["Check out session 1"]
+        S4 -- "Session 1 done" --> S7["Check in session 2<br/>afternoon late rule"]
+        S4 -- "Session 2 open" --> S8["Check out session 2"]
+        S5 --> S9["Today summary + own history"]
+        S6 --> S9
+        S7 --> S9
+        S8 --> S9
+
+        S0 --> S10["Permission requests"]
+        S10 --> S11["Submit request<br/>type, date, time, reason, photos"]
+        S11 --> S12["Pending approval"]
+        S12 --> S13["Receive approval/rejection notification"]
+
+        S0 --> S14["Field work"]
+        S14 --> S15["View assigned field work"]
+        S15 --> S16{"Assigned and pending?"}
+        S16 -- "Yes" --> S17["Confirm assignment"]
+        S16 -- "No" --> S18["View status only"]
+        S17 --> S19["Approved<br/>IP exemption on work date"]
+
+        S0 --> S20["Notifications"]
+        S0 --> S21["Profile and avatar"]
+    end
+
+    subgraph Office["Office Officer flow"]
+        O0["Office officer dashboard"]
+        O0 --> O1["Staff management"]
+        O1 --> O2["Add / edit staff<br/>reset password, toggle active"]
+        O0 --> O3["Attendance oversight"]
+        O3 --> O4["Today, history,<br/>present/late/absent"]
+        O0 --> O5["Permission requests"]
+        O5 --> O6["Review evidence<br/>approve or reject"]
+        O0 --> O7["Field work"]
+        O7 --> O8["Assign to staff<br/>title, destination, date, photos"]
+        O7 --> O9["Approve or reject"]
+        O0 --> O10["Reports"]
+        O10 --> O11["Daily/monthly/yearly/staff<br/>export PDF or Excel"]
+        O0 --> O12["My attendance<br/>IP rules"]
+        O0 --> O13["Notifications"]
+        O0 --> O14["Profile and avatar"]
+    end
+
+    subgraph Department["Department flow"]
+        D0["Department dashboard"]
+        D0 --> D1["Office management"]
+        D1 --> D2["Create/edit offices<br/>AM/PM schedules"]
+        D0 --> D3["Office user management"]
+        D3 --> D4["Create/edit office accounts"]
+        D0 --> D5["Staff management"]
+        D5 --> D6["Add/edit staff<br/>reset password, toggle active"]
+        D0 --> D7["Roles and permissions"]
+        D7 --> D8["Create role<br/>sync permissions"]
+        D0 --> D9["Attendance oversight"]
+        D9 --> D10["Department-wide<br/>reports and exports"]
+        D0 --> D11["Permission requests"]
+        D11 --> D12["Approve or reject"]
+        D0 --> D13["Field work"]
+        D13 --> D14["Assign to staff"]
+        D13 --> D15["Approve or reject"]
+        D0 --> D16["Notifications"]
+        D0 --> D17["Profile and avatar"]
+    end
+
+    R -- "staff" --> S0
+    R -- "office" --> O0
+    R -- "department" --> D0

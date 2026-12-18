@@ -1,0 +1,37 @@
+flowchart TB
+    subgraph Clients["Client devices"]
+        Browser["Desktop / mobile browser<br/>Framework7 React SPA"]
+    end
+
+    subgraph Host["Docker host · attendance-system bridge network"]
+        Edge["nginx edge · :8080<br/>rate-limited /api/login<br/>overwrites X-Forwarded-For with real socket IP"]
+
+        subgraph FrontendC["frontend container"]
+            FE["Nginx 1.27<br/>built SPA + SPA fallback"]
+        end
+
+        subgraph BackendC["backend container · not published"]
+            API["PHP-FPM 8.3 · Laravel 12<br/>Sanctum · policies · validation"]
+            PDF["dompdf"]
+            XLS["maatwebsite/excel"]
+        end
+
+        DB[("MySQL 8.4<br/>attendance · host :3307")]
+        PMA["phpMyAdmin · :8081"]
+
+        VDB[("volume mysql-data")]
+        VFiles[("volume backend-storage<br/>avatars · request photos")]
+        VLogs[("volume backend-logs")]
+    end
+
+    Browser -->|"HTTP :8080"| Edge
+    Edge -->|"/api/* FastCGI"| API
+    Edge -->|"/* reverse proxy"| FE
+    FE -->|"SPA assets"| Browser
+    API -->|"PDO / Eloquent"| DB
+    API -->|"private local disk"| VFiles
+    API -->|"logs"| VLogs
+    API --> PDF
+    API --> XLS
+    DB --- VDB
+    PMA -->|"SQL"| DB

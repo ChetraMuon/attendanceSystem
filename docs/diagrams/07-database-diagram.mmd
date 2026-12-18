@@ -1,0 +1,69 @@
+flowchart LR
+    subgraph IAM["Identity & access"]
+        USERS["users<br/>id PK · name · email UK<br/>username UK · password<br/>level · department_id FK<br/>office_id FK · staff_position_id FK<br/>employee_code UK · job_title<br/>phone · avatar_path<br/>is_active · last_login_at"]
+        STAFF_PROFILES["staff_profiles<br/>id PK · user_id FK · unique<br/>employee_code UK · designation<br/>date_of_birth · gender · join_date<br/>photo_path"]
+        ROLES["roles<br/>id PK · name · slug UK<br/>level · department_id FK<br/>is_system"]
+        PERMISSIONS["permissions<br/>id PK · name · slug UK<br/>group"]
+        ROLE_PERMISSIONS["role_permissions<br/>id PK · role_id FK<br/>permission_id FK<br/>UK role_id + permission_id"]
+        USER_ROLES["user_roles<br/>id PK · user_id FK<br/>role_id FK<br/>UK user_id + role_id"]
+        USER_PERMISSIONS["user_permissions<br/>id PK · user_id FK<br/>permission_id FK · granted<br/>UK user_id + permission_id"]
+        TOKENS["personal_access_tokens<br/>id PK · tokenable_type<br/>tokenable_id · name<br/>token UK · expires_at"]
+        SESSIONS["sessions<br/>id PK · user_id<br/>ip_address · last_activity"]
+        PASSWORD_RESETS["password_reset_tokens<br/>email PK · token · created_at"]
+    end
+
+    subgraph ORG["Organization"]
+        DEPARTMENTS["departments<br/>id PK · name · code UK<br/>email · phone · address<br/>is_active"]
+        OFFICES["offices<br/>id PK · department_id FK<br/>name · code UK · address · city<br/>morning_start_time<br/>morning_end_time<br/>afternoon_start_time<br/>afternoon_end_time<br/>work_start_time · work_end_time<br/>is_active"]
+        STAFF_POSITIONS["staff_positions<br/>id PK · department_id FK<br/>created_by FK · title<br/>is_active · UK department_id + title"]
+        ASSIGNMENT_TITLES["assignment_titles<br/>id PK · department_id FK<br/>created_by FK · title<br/>is_active · UK department_id + title"]
+        COMPANY_IPS["company_ip_addresses<br/>id PK · label · ip_address<br/>office_id FK · department_id FK<br/>created_by FK · is_active · notes"]
+    end
+
+    subgraph ATT["Attendance"]
+        ATTENDANCES["attendances<br/>id PK · user_id FK<br/>department_id FK · office_id FK<br/>attendance_date<br/>check_in_at · check_out_at<br/>check_in_at_2 · check_out_at_2<br/>check_in_ip · check_out_ip<br/>check_in_ip_2 · check_out_ip_2<br/>status · late_minutes<br/>worked_minutes · notes<br/>UK user_id + attendance_date"]
+    end
+
+    subgraph REQ["Requests & approvals"]
+        PERMISSION_REQUESTS["permission_requests<br/>id PK · user_id FK<br/>department_id FK · office_id FK<br/>type · request_date<br/>start_time · end_time · reason<br/>description · status · submitted_at<br/>reviewed_by FK · reviewed_at<br/>review_comment"]
+        PERMISSION_PHOTOS["permission_photos<br/>id PK<br/>permission_request_id FK<br/>path · original_name<br/>mime_type · size"]
+        FIELD_WORK_REQUESTS["field_work_requests<br/>id PK · user_id FK<br/>department_id FK · office_id FK<br/>assignment_title_id FK · title<br/>destination · work_date<br/>start_time · expected_end_time<br/>description · status<br/>assigned_by FK · submitted_at<br/>reviewed_by FK · reviewed_at<br/>review_comment"]
+        FIELD_WORK_PHOTOS["field_work_photos<br/>id PK<br/>field_work_request_id FK<br/>path · original_name<br/>mime_type · size"]
+        REQUEST_APPROVALS["request_approvals<br/>id PK · requestable_type<br/>requestable_id · approver_id FK<br/>action · comment"]
+    end
+
+    subgraph SYS["System & audit"]
+        ACTIVITY_LOGS["activity_logs<br/>id PK · user_id FK<br/>action · description<br/>subject_type · subject_id<br/>ip_address · user_agent<br/>properties JSON"]
+        NOTIFICATIONS["notifications<br/>id UUID PK<br/>notifiable_type · notifiable_id<br/>type · data · read_at"]
+    end
+
+    DEPARTMENTS --> OFFICES
+    DEPARTMENTS --> USERS
+    OFFICES --> USERS
+    STAFF_POSITIONS --> USERS
+    USERS --> STAFF_PROFILES
+    USERS --> USER_ROLES
+    ROLES --> USER_ROLES
+    ROLES --> ROLE_PERMISSIONS
+    PERMISSIONS --> ROLE_PERMISSIONS
+    USERS --> USER_PERMISSIONS
+    PERMISSIONS --> USER_PERMISSIONS
+    USERS --> TOKENS
+    USERS --> SESSIONS
+    USERS --> ATTENDANCES
+    DEPARTMENTS --> ATTENDANCES
+    OFFICES --> ATTENDANCES
+    USERS --> PERMISSION_REQUESTS
+    PERMISSION_REQUESTS --> PERMISSION_PHOTOS
+    USERS --> FIELD_WORK_REQUESTS
+    ASSIGNMENT_TITLES --> FIELD_WORK_REQUESTS
+    FIELD_WORK_REQUESTS --> FIELD_WORK_PHOTOS
+    PERMISSION_REQUESTS --> REQUEST_APPROVALS
+    FIELD_WORK_REQUESTS --> REQUEST_APPROVALS
+    USERS --> ACTIVITY_LOGS
+    USERS --> NOTIFICATIONS
+    USERS --> COMPANY_IPS
+    DEPARTMENTS --> COMPANY_IPS
+    OFFICES --> COMPANY_IPS
+    DEPARTMENTS --> STAFF_POSITIONS
+    DEPARTMENTS --> ASSIGNMENT_TITLES
